@@ -1,3 +1,4 @@
+import { isAddOnProduct } from "@shared/sizes";
 import { Product } from "@/data/catalog";
 
 export const CATEGORY_OPTIONS = [
@@ -144,13 +145,7 @@ export function writeCatalogPreferences(preferences: CatalogPreferences) {
  * "Patches & Print" type by mistake.
  */
 export function isAddOn(product: Product): boolean {
-  const tags = (product.tags || "")
-    .split(",")
-    .map(tag => tag.trim().toLowerCase())
-    .filter(Boolean);
-  if (tags.length > 0) return tags.includes("patch") || tags.includes("nameset");
-  const name = product.name.toLowerCase();
-  return !/shirt|jersey|jacket|polo/.test(name) && /patch|nameset|sponsor/.test(name);
+  return isAddOnProduct(product);
 }
 
 export function applyCatalogPreferences(products: Product[], preferences: CatalogPreferences) {

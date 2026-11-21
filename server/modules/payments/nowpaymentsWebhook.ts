@@ -4,7 +4,7 @@ import { getDb } from "../../db";
 import { orderRequests, orders } from "../../../drizzle/schema";
 import { ENV } from "../../_core/env";
 import { assertUnsignedWebhookAllowed, readJsonBody, WebhookRejectedError } from "../../_core/webhooks";
-import { notifyOwnerOrderPaid } from "../notifications/ownerEmails";
+import { notifyOrderPaid } from "../notifications/orderNotifications";
 import { verifyNowPaymentsSignature } from "./nowpayments";
 
 type NowPaymentsIpn = {
@@ -66,7 +66,7 @@ async function recordPaidInvoice(payload: NowPaymentsIpn, orderId: string) {
     .returning({ id: orderRequests.id });
   if (updated.length > 0) {
     const paid = `${payload.pay_amount ?? ""} ${payload.pay_currency?.toUpperCase() ?? ""}`.trim();
-    notifyOwnerOrderPaid(orderId, `Crypto: ${paid} (≈ ${payload.price_amount ?? ""} ${payload.price_currency?.toUpperCase() ?? ""}).`);
+    notifyOrderPaid(orderId, `Crypto: ${paid} (≈ ${payload.price_amount ?? ""} ${payload.price_currency?.toUpperCase() ?? ""}).`);
   }
 }
 

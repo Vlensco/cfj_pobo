@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({
   where: vi.fn(),
 }));
 
-vi.mock("../notifications/ownerEmails", () => ({ notifyOwnerOrderPaid: vi.fn() }));
+vi.mock("../notifications/orderNotifications", () => ({ notifyOrderPaid: vi.fn() }));
 vi.mock("../../db", () => ({
   getOrderRequestByReference: mocks.getOrderRequestByReference,
   getDb: async () => ({

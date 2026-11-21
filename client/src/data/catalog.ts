@@ -1,3 +1,4 @@
+import { NO_SIZE, SHIRT_SIZES, sizesForProduct } from "@shared/sizes";
 import { formatProductStory } from "@/lib/textUtils";
 import { parseProductCustomizationMeta } from "@shared/customization";
 
@@ -35,7 +36,7 @@ export const productCatalog: Product[] = [
     image: "/cfj_90s_study.jpg",
     gallery: ["/cfj_90s_study.jpg", "/manus-storage/terrace-junction-detail_ef939da9.jpg"],
     colors: ["Ink", "Chalk"],
-    sizes: ["XS", "S", "M", "L", "XL"],
+    sizes: [...SHIRT_SIZES],
     material: "260gsm cotton-blend interlock",
     fit: "Relaxed, slightly cropped through the body",
     story: "A quiet study in movement and return. Junction borrows the tempo of a late arrival beneath the floodlights, translated into an entirely original seam language.",
@@ -55,7 +56,7 @@ export const productCatalog: Product[] = [
     image: "/manus-storage/terrace-interval-v2_a26c6c2e.jpg",
     gallery: ["/manus-storage/terrace-interval-v2_a26c6c2e.jpg", "/manus-storage/terrace-interval-detail_45bab896.jpg"],
     colors: ["Pitch", "Ink"],
-    sizes: ["S", "M", "L", "XL"],
+    sizes: [...SHIRT_SIZES],
     material: "Recycled technical twill",
     fit: "Easy shoulder, adjustable hem",
     story: "Built for the space between matches. A considered outer layer with a soft structure and the exacting lines of an architectural warm-up.",
@@ -75,7 +76,7 @@ export const productCatalog: Product[] = [
     image: "/cfj_70s_study.jpg",
     gallery: ["/cfj_70s_study.jpg", "/manus-storage/terrace-archive-detail_d54321e6.jpg"],
     colors: ["Chalk", "Ink"],
-    sizes: ["XS", "S", "M", "L", "XL"],
+    sizes: [...SHIRT_SIZES],
     material: "Merino-cotton knit",
     fit: "Soft, regular fit",
     story: "The softness of an archive knit, recut for a modern rhythm. Its restrained contrast collar is a nod to shared afternoons, not a borrowed history.",
@@ -95,7 +96,7 @@ export const productCatalog: Product[] = [
     image: "/cfj_matchday_study.jpg",
     gallery: ["/cfj_matchday_study.jpg", "/manus-storage/terrace-cap-detail_9b346af2.jpg"],
     colors: ["Ink"],
-    sizes: ["One size"],
+    sizes: [NO_SIZE],
     material: "Organic cotton canvas",
     fit: "Six-panel cap with adjustable back tab",
     story: "A small, durable marker for the days that begin before the gates open. The Halfway Cap holds our signature circle detail in its most reduced form.",
@@ -173,13 +174,6 @@ export function toIdrPrice(value: number | string | null | undefined): number {
 
 const imageSrc = (image: CatalogImage | undefined) => (typeof image === "string" ? image : image?.src) || null;
 
-function resolveSizes(item: CatalogSource): string[] {
-  if (item.sizes?.length) return item.sizes;
-  const variantSizes = (item.variants ?? [])
-    .map(variant => variant.option1Value)
-    .filter((value): value is string => Boolean(value) && value !== "Default Title");
-  return variantSizes.length ? Array.from(new Set(variantSizes)) : ["S", "M", "L", "XL"];
-}
 
 export function dbProductToStoreProduct(item: CatalogSource): Product {
   const price = toIdrPrice(item.primaryVariant?.price || item.variants?.[0]?.price || item.price);
@@ -201,7 +195,8 @@ export function dbProductToStoreProduct(item: CatalogSource): Product {
     image,
     gallery,
     colors: item.colors?.length ? item.colors : ["Standard", "Matchday"],
-    sizes: resolveSizes(item),
+    // One size chart for every shirt (S–4XL); patches and namesets have no size.
+    sizes: sizesForProduct({ name: item.title || item.name, tags: item.tags }),
     material: "Heavyweight archival structured cotton-blend",
     fit: "Classic relaxed fit",
     story: formatProductStory(item.bodyHtml),

@@ -1,3 +1,7 @@
+import { NO_SIZE } from "@shared/sizes";
+
+/** Medium is the most common size, so it is preselected whenever the product comes in sizes. */
+const defaultSize = (sizes: string[]) => (sizes.includes("M") ? "M" : sizes[0] || "M");
 import { useT } from "@/i18n";
 import { FadeIn, PageEntrance, StaggerContainer, StaggerItem } from "@/components/MotionReveal";
 import { ProductCard } from "@/components/ProductCard";
@@ -35,7 +39,7 @@ export default function ProductPage() {
   const { addItem } = useCart();
   const trackEvent = trpc.analytics.trackEvent.useMutation();
   const [color, setColor] = useState(product?.colors[0] || "Standard");
-  const [size, setSize] = useState(product?.sizes[2] || product?.sizes[0] || "M");
+  const [size, setSize] = useState(product ? defaultSize(product.sizes) : "M");
   const [selectedImage, setSelectedImage] = useState(0);
   const [openDetail, setOpenDetail] = useState<string | null>("Details");
   const [isAdding, setIsAdding] = useState(false);
@@ -44,7 +48,7 @@ export default function ProductPage() {
   useEffect(() => {
     if (product) {
       setColor(product.colors[0] || "Standard");
-      setSize(product.sizes[2] || product.sizes[0] || "M");
+      setSize(defaultSize(product.sizes));
       setSelectedImage(0);
       window.scrollTo({ top: 0, left: 0, behavior: "smooth" });
     }
@@ -192,6 +196,7 @@ export default function ProductPage() {
               </div>
             </div>
 
+            {product.sizes[0] !== NO_SIZE && (
             <div className="option-group">
               <div className="option-label">
                 <span>{t("Size")}</span>
@@ -212,6 +217,7 @@ export default function ProductPage() {
                 ))}
               </div>
             </div>
+            )}
 
             <button
               className={`primary-button product-add ${isAdding ? "is-loading" : ""}`}

@@ -2,7 +2,8 @@ import { and, desc, eq, gte, inArray, like, sql } from "drizzle-orm";
 import { orderRequests, wisePayments, type WisePayment } from "../../../drizzle/schema";
 import { ENV } from "../../_core/env";
 import { getDb, getOrderRequestByReference } from "../../db";
-import { notifyOwnerOrderPaid, notifyOwnerWiseReview } from "../notifications/ownerEmails";
+import { notifyOrderPaid } from "../notifications/orderNotifications";
+import { notifyOwnerWiseReview } from "../notifications/ownerEmails";
 import { fetchWiseCredits, isWiseConfigured, type WiseCredit } from "./wise";
 import { decideWiseMatch, findWiseOrderCode, readWiseOrderAmount, WISE_REFERENCE_PREFIX, type WiseOrder } from "./wiseMatching";
 
@@ -53,7 +54,7 @@ async function markOrderPaid(orderReference: string, payment: Pick<WisePayment, 
     .where(and(eq(orderRequests.reference, orderReference), eq(orderRequests.status, "new")))
     .returning({ id: orderRequests.id });
   if (updated.length === 0) return false;
-  notifyOwnerOrderPaid(orderReference, `Wise: ${payment.amount} ${payment.currency} received (${payment.wiseReference}).`);
+  notifyOrderPaid(orderReference, `Wise: ${payment.amount} ${payment.currency} received (${payment.wiseReference}).`);
   return true;
 }
 

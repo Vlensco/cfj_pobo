@@ -1,7 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { isSelfDeclaredCustomer } from "../_core/sdk";
-import { notifyOwnerNewOrder } from "../modules/notifications/ownerEmails";
+import { notifyOrderPlaced } from "../modules/notifications/orderNotifications";
 import { protectedProcedure, publicProcedure, router } from "../_core/trpc";
 import { createOrderRequest, getCustomerOrders, getOrderTrackingDetails } from "../modules/orders/orderRequests";
 import { cartItemsSchema } from "./cart";
@@ -28,7 +28,7 @@ export const orderRequestRouter = router({
       });
     }
 
-    notifyOwnerNewOrder({
+    notifyOrderPlaced({
       reference: created.reference,
       customerName: input.customerName,
       email: input.email,

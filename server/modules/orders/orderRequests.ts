@@ -1,4 +1,5 @@
-import { notifyOwnerNewOrder } from "../notifications/ownerEmails";
+import { normalizeSize } from "../../../shared/sizes";
+import { notifyOrderPlaced } from "../notifications/orderNotifications";
 import { desc, eq, or } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { orderRequests, orders } from "../../../drizzle/schema";
@@ -84,6 +85,9 @@ export function buildOrderRequestLines(items: OrderRequestLineInput[]): OrderReq
     const product = getStoreProduct(item.productId);
     if (!product) throw new Error("A selected product is no longer available.");
 
+    const size = normalizeSize(product, item.size);
+    if (!size) throw new Error(`${product.name} is not available in size ${item.size}. Choose a size from S to 4XL.`);
+
     const customization = priceCustomization(item.customization, product.tags);
     const unitAmount = product.amount + (customization?.nameset?.price ?? 0) + (customization?.patch?.price ?? 0);
 
@@ -92,7 +96,7 @@ export function buildOrderRequestLines(items: OrderRequestLineInput[]): OrderReq
       name: product.name,
       quantity: item.quantity,
       color: item.color,
-      size: item.size,
+      size,
       unitAmount,
       lineTotal: unitAmount * item.quantity,
       customization,
@@ -221,7 +225,7 @@ export async function recordOnlinePaymentOrder(data: {
     .returning();
 
   if (inserted && status === "new") {
-    notifyOwnerNewOrder({ ...data, subtotal: inserted.subtotal, lines, notes: data.notes });
+    notifyOrderPlaced({ ...data, subtotal: inserted.subtotal, lines, notes: data.notes });
   }
   return inserted;
 }

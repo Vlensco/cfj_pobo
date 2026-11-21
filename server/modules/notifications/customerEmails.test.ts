@@ -1,0 +1,71 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+type Mail = { to: string; subject: string; text: string };
+const mocks = vi.hoisted(() => ({
+  sendMail: vi.fn(async (_message: { to: string; subject: string; text: string }) => true),
+  getOrderRequestByReference: vi.fn(),
+}));
+vi.mock("../../_core/mailer", () => ({ sendMail: mocks.sendMail }));
+vi.mock("../../db", () => ({ getOrderRequestByReference: mocks.getOrderRequestByReference }));
+vi.mock("../payments/wise", () => ({
+  getWiseBankAccount: async () => ({
+    currency: "USD",
+    receiveOptions: [{ title: "Local transfer", details: [{ label: "Account number", value: "364635659731792" }] }],
+  }),
+}));
+
+const load = async () => {
+  vi.resetModules();
+  vi.stubEnv("APP_URL", "https://cfjersey.com");
+  return import("./customerEmails");
+};
+const lastMail = (): Mail => mocks.sendMail.mock.calls.at(-1)![0];
+const flush = () => new Promise(resolve => setTimeout(resolve, 0));
+
+const line = { productId: "milan", name: "AC Milan 1996 Home", quantity: 1, color: "Red", size: "L", unitAmount: 320000, lineTotal: 320000, customization: null } as never;
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  mocks.sendMail.mockClear();
+});
+
+describe("customer emails", () => {
+  it("writes to Indonesian (Midtrans) customers in Indonesian", async () => {
+    const { notifyCustomerOrderReceived } = await load();
+    await notifyCustomerOrderReceived({ reference: "TR-MT-ABC", customerName: "Dimas", email: "dimas@gmail.com", subtotal: 320000, lines: [line] });
+    expect(lastMail().subject).toBe("Pesanan TR-MT-ABC diterima · CFJ");
+    expect(lastMail().text).toContain("Halo Dimas");
+    expect(lastMail().text).toContain("https://cfjersey.com/order-success?provider=midtrans&ref=TR-MT-ABC");
+  });
+
+  it("gives Wise customers the exact amount, reference and bank details", async () => {
+    const { notifyCustomerOrderReceived } = await load();
+    await notifyCustomerOrderReceived({
+      reference: "TR-WS-ABCD1234",
+      customerName: "Jane",
+      email: "jane@gmail.com",
+      subtotal: 640000,
+      lines: [line],
+      notes: "Payment: Wise\nWise transfer amount: 35.37 USD",
+    });
+    expect(lastMail().subject).toBe("Order TR-WS-ABCD1234 received · CFJ");
+    expect(lastMail().text).toContain("Amount to transfer: 35.37 USD");
+    expect(lastMail().text).toContain("Payment reference: TR-WS-ABCD1234");
+    expect(lastMail().text).toContain("Account number: 364635659731792");
+  });
+
+  it("never mails the placeholder address stored when a checkout had no email", async () => {
+    const { notifyCustomerOrderReceived } = await load();
+    await notifyCustomerOrderReceived({ reference: "TR-WS-X", email: "customer@terrace.study", subtotal: 1, lines: [] });
+    expect(mocks.sendMail).not.toHaveBeenCalled();
+  });
+
+  it("tells the customer when the payment is confirmed", async () => {
+    mocks.getOrderRequestByReference.mockResolvedValue({ reference: "TR-CRYPTO-1", customerName: "Ali", email: "ali@gmail.com", subtotal: 500000 });
+    const { notifyCustomerOrderPaid } = await load();
+    await notifyCustomerOrderPaid("TR-CRYPTO-1");
+    await flush();
+    expect(lastMail().subject).toBe("Payment received for TR-CRYPTO-1 · CFJ");
+    expect(lastMail().text).toContain("https://cfjersey.com/track?ref=TR-CRYPTO-1");
+  });
+});

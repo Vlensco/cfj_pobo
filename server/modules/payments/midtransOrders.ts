@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { orderRequests } from "../../../drizzle/schema";
 import { getDb, getOrderRequestByReference } from "../../db";
-import { notifyOwnerOrderPaid } from "../notifications/ownerEmails";
+import { notifyOrderPaid } from "../notifications/orderNotifications";
 import { isMidtransPaid, type MidtransStatus } from "./midtrans";
 
 export const MIDTRANS_REFERENCE_PREFIX = "TR-MT-";
@@ -36,6 +36,6 @@ export async function applyMidtransStatus(status: MidtransStatus): Promise<Midtr
     .returning({ id: orderRequests.id });
   // Another check (notification, page poll or background check) settled it first.
   if (updated.length === 0) return "already_paid";
-  notifyOwnerOrderPaid(reference, `Midtrans: ${status.payment_type ?? "payment"} ${status.gross_amount ?? ""} IDR`);
+  notifyOrderPaid(reference, `Midtrans: ${status.payment_type ?? "payment"} ${status.gross_amount ?? ""} IDR`);
   return "paid";
 }

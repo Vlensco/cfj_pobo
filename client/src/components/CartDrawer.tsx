@@ -5,6 +5,7 @@ import { toOrderItems } from "@/lib/orderItems";
 import { saveCustomerOrder } from "@/lib/orderStorage";
 import { trpc } from "@/lib/trpc";
 import { paymentMethodsForCountry } from "@shared/payments";
+import { NO_SIZE } from "@shared/sizes";
 import { DEFAULT_REGION } from "@shared/regions";
 import {
   AlertTriangle,
@@ -48,7 +49,7 @@ function CartLine({ item, disabled, problem }: { item: CartItem; disabled: boole
           <div>
             <p>{item.product.name}</p>
             <span>
-              {item.color} · {item.size}
+              {item.size === NO_SIZE ? item.color : `${item.color} · ${item.size}`}
             </span>
 
             {nameset && (

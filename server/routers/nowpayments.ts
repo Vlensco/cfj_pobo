@@ -1,6 +1,8 @@
+import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { getAppOrigin } from "../_core/security";
-import { protectedProcedure, router } from "../_core/trpc";
+import { protectedProcedure, publicProcedure, router } from "../_core/trpc";
+import { getOrderRequestByReference } from "../db";
 import { createCryptoInvoice } from "../modules/payments/nowpayments";
 import { describeOrderLine, recordOnlinePaymentOrder } from "../modules/orders/orderRequests";
 import { assertPaymentMethodAllowed } from "../modules/payments/paymentAccess";
@@ -49,6 +51,8 @@ export const nowpaymentsRouter = router({
           subtotal,
           currency: "IDR",
           status: "new",
+          // Links the order to the account so it shows under "My Orders".
+          userOpenId: ctx.user?.openId,
         });
       } catch (error) {
         console.warn("[NOWPayments] Failed to pre-record order_request:", error);
@@ -56,4 +60,15 @@ export const nowpaymentsRouter = router({
 
       return { invoiceId: invoice.id, orderId: invoice.order_id, invoiceUrl: invoice.invoice_url };
     }),
+
+  /**
+   * Whether a crypto order is paid. NOWPayments sends customers back before the payment is
+   * confirmed on-chain, so the confirmation page asks here instead of assuming success.
+   */
+  status: publicProcedure.input(z.object({ reference: z.string().trim().max(40) })).query(async ({ input }) => {
+    const reference = input.reference.toUpperCase();
+    const order = reference.startsWith("TR-CRYPTO-") ? await getOrderRequestByReference(reference) : null;
+    if (!order) throw new TRPCError({ code: "NOT_FOUND", message: "Crypto order not found." });
+    return { reference, isPaid: order.status !== "new" };
+  }),
 });

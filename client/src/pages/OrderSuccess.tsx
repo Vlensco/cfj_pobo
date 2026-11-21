@@ -82,6 +82,15 @@ export default function OrderSuccess() {
     { reference: checkout?.reference || "" },
     { enabled: checkout?.provider === "wise", staleTime: 60000, retry: false }
   );
+  const cryptoQuery = trpc.crypto.status.useQuery(
+    { reference: checkout?.reference || "" },
+    {
+      enabled: checkout?.provider === "nowpayments",
+      retry: false,
+      // On-chain confirmation takes a few minutes; keep checking until the IPN marks the order paid.
+      refetchInterval: query => (query.state.data?.isPaid ? false : 15000),
+    }
+  );
   const midtransQuery = trpc.midtrans.status.useQuery(
     { reference: checkout?.reference || "" },
     {
@@ -149,12 +158,13 @@ export default function OrderSuccess() {
   }
 
   const session = sessionQuery.data;
-  // Stripe and Midtrans payments are confirmed with the provider; Wise and crypto rely on the stored order status.
+  // Every provider is confirmed from the stored order status or the provider itself, never assumed.
   const wise = wiseQuery.data;
   const isAwaitingPayment =
     (checkout.provider === "stripe" && session?.paymentStatus !== "paid") ||
     (checkout.provider === "wise" && !wise?.isPaid) ||
-    (checkout.provider === "midtrans" && !midtransQuery.data?.isPaid);
+    (checkout.provider === "midtrans" && !midtransQuery.data?.isPaid) ||
+    (checkout.provider === "nowpayments" && !cryptoQuery.data?.isPaid);
   const currency = session?.currency || "IDR";
   const trackHref = `/track?ref=${encodeURIComponent(checkout.reference)}`;
   const BadgeIcon =

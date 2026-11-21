@@ -8,6 +8,7 @@ import { stripeWebhookHandler } from "../modules/payments/stripeWebhook";
 import { nowpaymentsWebhookHandler } from "../modules/payments/nowpaymentsWebhook";
 import { midtransNotificationHandler } from "../modules/payments/midtransWebhook";
 import { registerUploadRoutes } from "../modules/uploads/uploads";
+import { registerLegacyRedirects } from "./legacyRedirects";
 import { createContext } from "./context";
 
 const BODY_LIMIT = "1mb";
@@ -47,6 +48,7 @@ export function createExpressApp() {
   app.use(parseBodyOnce(express.json({ limit: BODY_LIMIT })));
   app.use(parseBodyOnce(express.urlencoded({ limit: BODY_LIMIT, extended: true })));
 
+  registerLegacyRedirects(app);
   registerStorageProxy(app);
   registerOAuthRoutes(app);
   app.post(["/api/scheduled/follow-up-reminders", "/scheduled/follow-up-reminders"], followUpReminderHandler);

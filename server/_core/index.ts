@@ -3,6 +3,7 @@ import { createServer } from "http";
 import net from "net";
 import { createExpressApp } from "./app";
 import { startWisePaymentSync } from "../modules/payments/wiseSync";
+import { startMidtransPaymentSync } from "../modules/payments/midtransSync";
 import { serveStatic, setupVite } from "./vite";
 
 function isPortAvailable(port: number): Promise<boolean> {
@@ -35,6 +36,7 @@ async function startServer() {
   if (port !== preferredPort) console.log(`Port ${preferredPort} is busy, using port ${port} instead`);
   server.listen(port, () => console.log(`Server running on http://localhost:${port}/`));
   startWisePaymentSync();
+  startMidtransPaymentSync();
 }
 
 startServer().catch(console.error);

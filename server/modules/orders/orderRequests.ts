@@ -1,3 +1,4 @@
+import { notifyOwnerNewOrder } from "../notifications/ownerEmails";
 import { desc, eq, or } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { orderRequests, orders } from "../../../drizzle/schema";
@@ -31,7 +32,7 @@ export type OrderRequestLineInput = {
   };
 };
 
-type OrderRequestLine = RequestedPiece & { customization: ItemCustomization | null };
+export type OrderRequestLine = RequestedPiece & { customization: ItemCustomization | null };
 
 const DEMO_REFERENCES = new Set(["TR-READY123", "READY123", "TR-DEMO", "DEMO", "TR-SAMPLE"]);
 const DEMO_REFERENCE = "TR-READY123";
@@ -219,6 +220,9 @@ export async function recordOnlinePaymentOrder(data: {
     .onConflictDoUpdate({ target: orderRequests.reference, set: { status, notes } })
     .returning();
 
+  if (inserted && status === "new") {
+    notifyOwnerNewOrder({ ...data, subtotal: inserted.subtotal, lines, notes: data.notes });
+  }
   return inserted;
 }
 

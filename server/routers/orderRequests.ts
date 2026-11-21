@@ -1,7 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
-import { notifyOwner } from "../_core/notification";
 import { isSelfDeclaredCustomer } from "../_core/sdk";
+import { notifyOwnerNewOrder } from "../modules/notifications/ownerEmails";
 import { protectedProcedure, publicProcedure, router } from "../_core/trpc";
 import { createOrderRequest, getCustomerOrders, getOrderTrackingDetails } from "../modules/orders/orderRequests";
 import { cartItemsSchema } from "./cart";
@@ -28,17 +28,15 @@ export const orderRequestRouter = router({
       });
     }
 
-    const lineSummary = created.lines
-      .map(line => `${line.quantity}× ${line.name} (${line.color}, ${line.size})`)
-      .join("; ");
-    try {
-      await notifyOwner({
-        title: `New TERRACE order request ${created.reference}`,
-        content: `${input.customerName} · ${input.email} · ${input.phone}\n${lineSummary}\nSubtotal: IDR ${created.subtotal.toLocaleString("id-ID")}${input.notes ? `\nNotes: ${input.notes}` : ""}`,
-      });
-    } catch (error) {
-      console.warn("[Order request] Owner notification failed", error);
-    }
+    notifyOwnerNewOrder({
+      reference: created.reference,
+      customerName: input.customerName,
+      email: input.email,
+      phone: input.phone,
+      subtotal: created.subtotal,
+      lines: created.lines,
+      notes: input.notes,
+    });
 
     return { reference: created.reference, subtotal: created.subtotal };
   }),

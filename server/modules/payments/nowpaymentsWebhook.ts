@@ -1,9 +1,10 @@
 import type { Request, Response } from "express";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getDb } from "../../db";
 import { orderRequests, orders } from "../../../drizzle/schema";
 import { ENV } from "../../_core/env";
 import { assertUnsignedWebhookAllowed, readJsonBody, WebhookRejectedError } from "../../_core/webhooks";
+import { notifyOwnerOrderPaid } from "../notifications/ownerEmails";
 import { verifyNowPaymentsSignature } from "./nowpayments";
 
 type NowPaymentsIpn = {
@@ -57,10 +58,16 @@ async function recordPaidInvoice(payload: NowPaymentsIpn, orderId: string) {
     })
     .onConflictDoNothing();
 
-  await db
+  // Only the first confirming IPN changes the order (NOWPayments sends several), so the owner is emailed once.
+  const updated = await db
     .update(orderRequests)
     .set({ status: "contacted", contactedAt: new Date() })
-    .where(eq(orderRequests.reference, orderId));
+    .where(and(eq(orderRequests.reference, orderId), eq(orderRequests.status, "new")))
+    .returning({ id: orderRequests.id });
+  if (updated.length > 0) {
+    const paid = `${payload.pay_amount ?? ""} ${payload.pay_currency?.toUpperCase() ?? ""}`.trim();
+    notifyOwnerOrderPaid(orderId, `Crypto: ${paid} (≈ ${payload.price_amount ?? ""} ${payload.price_currency?.toUpperCase() ?? ""}).`);
+  }
 }
 
 export async function nowpaymentsWebhookHandler(req: Request, res: Response) {

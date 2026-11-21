@@ -6,9 +6,12 @@ const mocks = vi.hoisted(() => ({
   where: vi.fn(),
 }));
 
+vi.mock("../notifications/ownerEmails", () => ({ notifyOwnerOrderPaid: vi.fn() }));
 vi.mock("../../db", () => ({
   getOrderRequestByReference: mocks.getOrderRequestByReference,
-  getDb: async () => ({ update: () => ({ set: () => ({ where: mocks.where }) }) }),
+  getDb: async () => ({
+    update: () => ({ set: () => ({ where: (...args: unknown[]) => ({ returning: async () => mocks.where(...args) ?? [{ id: 7 }] }) }) }),
+  }),
 }));
 
 const SIGNATURE_KEY = "SB-Mid-server-signature";

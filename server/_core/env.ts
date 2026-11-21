@@ -45,6 +45,15 @@ export const ENV = {
   /** Minutes between automatic Wise statement checks; 0 turns the background check off. */
   wiseSyncMinutes: Math.max(0, Number(process.env.WISE_SYNC_MINUTES ?? 5) || 0),
   nowpaymentsIpnSecret: process.env.NOWPAYMENTS_IPN_SECRET ?? "",
+  /** Outgoing mail (e.g. Gmail: smtp.gmail.com, 465, the address and an app password). Empty: no emails. */
+  smtpHost: process.env.SMTP_HOST ?? "",
+  smtpPort: Number(process.env.SMTP_PORT) || 465,
+  smtpUser: process.env.SMTP_USER ?? "",
+  smtpPass: process.env.SMTP_PASS ?? "",
+  /** Sender shown on emails; defaults to the SMTP account. */
+  mailFrom: process.env.MAIL_FROM || process.env.SMTP_USER || "",
+  /** Where new-order and payment notifications for the shop owner go (comma-separated). */
+  ownerNotifyEmail: process.env.OWNER_NOTIFY_EMAIL ?? "",
   /** API key for Snap and the status API (a scoped access key or the merchant server key). */
   midtransServerKey: process.env.MIDTRANS_SERVER_KEY ?? "",
   /** Key Midtrans signs notifications with: the merchant server key. Defaults to MIDTRANS_SERVER_KEY. */

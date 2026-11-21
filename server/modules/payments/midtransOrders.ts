@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { orderRequests } from "../../../drizzle/schema";
 import { getDb, getOrderRequestByReference } from "../../db";
+import { notifyOwnerOrderPaid } from "../notifications/ownerEmails";
 import { isMidtransPaid, type MidtransStatus } from "./midtrans";
 
 export const MIDTRANS_REFERENCE_PREFIX = "TR-MT-";
@@ -28,9 +29,13 @@ export async function applyMidtransStatus(status: MidtransStatus): Promise<Midtr
 
   const db = await getDb();
   if (!db) return "pending";
-  await db
+  const updated = await db
     .update(orderRequests)
     .set({ status: "contacted", contactedAt: new Date() })
-    .where(and(eq(orderRequests.id, order.id), eq(orderRequests.status, "new")));
+    .where(and(eq(orderRequests.id, order.id), eq(orderRequests.status, "new")))
+    .returning({ id: orderRequests.id });
+  // Another check (notification, page poll or background check) settled it first.
+  if (updated.length === 0) return "already_paid";
+  notifyOwnerOrderPaid(reference, `Midtrans: ${status.payment_type ?? "payment"} ${status.gross_amount ?? ""} IDR`);
   return "paid";
 }

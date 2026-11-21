@@ -202,6 +202,7 @@
 
   
   "next-themes": "^0.4.6",
+  "nodemailer": "^6.10.1",
 
   
   "papaparse": "^5.5.2",
@@ -290,6 +291,7 @@
 
   
   "@types/node": "^24.7.0",
+  "@types/nodemailer": "^6.4.24",
 
   
   "@types/papaparse": "^5.3.15",

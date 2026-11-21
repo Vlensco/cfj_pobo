@@ -116,3 +116,6 @@ client/public/__manus__/version.json
 # Customer and order exports contain personal data: never commit them.
 Database/customers_export*.csv
 Database/orders_export*.csv
+
+# Shop bank details for Wise checkout (server-only)
+wise-accounts.json

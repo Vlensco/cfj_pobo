@@ -6,6 +6,7 @@ import { appRouter } from "../routers";
 import { followUpReminderHandler } from "../modules/followUp/followUpReminders";
 import { stripeWebhookHandler } from "../modules/payments/stripeWebhook";
 import { nowpaymentsWebhookHandler } from "../modules/payments/nowpaymentsWebhook";
+import { midtransNotificationHandler } from "../modules/payments/midtransWebhook";
 import { registerUploadRoutes } from "../modules/uploads/uploads";
 import { createContext } from "./context";
 
@@ -39,6 +40,7 @@ export function createExpressApp() {
     express.json({ limit: BODY_LIMIT }),
     nowpaymentsWebhookHandler
   );
+  app.post(["/api/midtrans/notification", "/midtrans/notification"], express.json({ limit: BODY_LIMIT }), midtransNotificationHandler);
 
   registerUploadRoutes(app);
 

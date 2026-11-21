@@ -4,6 +4,7 @@ import { formatInRegion, useFormatPrice, useRegion } from "@/lib/currency";
 import { toOrderItems } from "@/lib/orderItems";
 import { saveCustomerOrder } from "@/lib/orderStorage";
 import { trpc } from "@/lib/trpc";
+import { paymentMethodsForCountry } from "@shared/payments";
 import { DEFAULT_REGION } from "@shared/regions";
 import {
   AlertTriangle,
@@ -11,6 +12,7 @@ import {
   CheckCircle2,
   ClipboardPenLine,
   Coins,
+  CreditCard,
   Landmark,
   LoaderCircle,
   LogIn,
@@ -21,6 +23,7 @@ import {
 import { FormEvent, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Link, useLocation } from "wouter";
+import { CountrySelect } from "./CountrySelect";
 
 type DrawerStage = "bag" | "auth" | "request" | "sent";
 type CheckoutAuthTab = "register" | "login";
@@ -132,6 +135,7 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
   const [customerPhone, setCustomerPhone] = useState("");
   const [customerNotes, setCustomerNotes] = useState("");
   const [customerPassword, setCustomerPassword] = useState("");
+  const [customerCountry, setCustomerCountry] = useState("");
   const [, navigate] = useLocation();
 
   // Each bag line is checked with the checkout rules, so incomplete customisations block payment up front.
@@ -180,6 +184,28 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
       navigate(`/order-success?provider=wise&ref=${encodeURIComponent(data.reference)}`);
     },
     onError: error => toast.error(error.message || t("Failed to start the Wise payment")),
+  });
+
+  // The account's country decides how it pays: Midtrans in Indonesia, Wise or crypto elsewhere.
+  const paymentMethods = paymentMethodsForCountry(user?.country);
+  const midtransConfig = trpc.midtrans.config.useQuery(undefined, { staleTime: 10 * 60 * 1000 });
+  const saveCountry = trpc.auth.setCountry.useMutation({
+    onSuccess: () => utils.auth.me.invalidate(),
+    onError: error => toast.error(error.message || t("Your country could not be saved.")),
+  });
+  const midtransCheckout = trpc.midtrans.createTransaction.useMutation({
+    onSuccess: data => {
+      saveCustomerOrder({
+        reference: data.reference,
+        subtotal,
+        currency: "IDR",
+        status: "new",
+        createdAt: new Date().toISOString(),
+        paymentMethod: "midtrans",
+      });
+      window.location.href = data.redirectUrl;
+    },
+    onError: error => toast.error(error.message || t("The Midtrans payment could not be started.")),
   });
 
   const cryptoCheckout = trpc.crypto.createInvoice.useMutation({
@@ -250,6 +276,15 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
     });
   };
 
+  const handlePayWithMidtrans = () => {
+    if (!canCheckout || !items.length || midtransCheckout.isPending) return;
+    midtransCheckout.mutate({
+      items: toOrderItems(items),
+      customerName: user?.name || customerName || undefined,
+      customerEmail: checkoutEmail,
+    });
+  };
+
   const handlePayWithCrypto = () => {
     if (!canCheckout || !items.length || cryptoCheckout.isPending) return;
     cryptoCheckout.mutate({ items: toOrderItems(items), customerEmail: checkoutEmail });
@@ -282,6 +317,7 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
       phone: customerPhone || undefined,
       password: customerPassword,
       loginMethod: checkoutAuthTab === "register" ? "checkout_register" : "checkout_login",
+      country: checkoutAuthTab === "register" ? customerCountry || undefined : undefined,
     });
   };
 
@@ -385,6 +421,8 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
                   />
                 </label>
               )}
+
+              {checkoutAuthTab === "register" && <CountrySelect value={customerCountry} onChange={setCustomerCountry} />}
 
               <label>
                 {t("Email Address *")}
@@ -584,6 +622,48 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
                   </div>
                 ) : (
                 <div className="checkout-actions">
+                  {paymentMethods.length === 0 && (
+                    <div className="wise-checkout-box">
+                      <p className="wise-hint">{t("Choose your country to see the payment methods available to you.")}</p>
+                      <CountrySelect value={customerCountry} onChange={setCustomerCountry} />
+                      <button
+                        className={`primary-button checkout-button ${saveCountry.isPending ? "is-loading" : ""}`}
+                        onClick={() => customerCountry && saveCountry.mutate({ country: customerCountry })}
+                        disabled={!customerCountry || saveCountry.isPending}
+                      >
+                        {t("Continue")}
+                      </button>
+                    </div>
+                  )}
+
+                  {paymentMethods.includes("midtrans") && (
+                    <div className="wise-checkout-box">
+                      <button
+                        className={`primary-button checkout-button card-checkout-button ${midtransCheckout.isPending ? "is-loading" : ""}`}
+                        onClick={handlePayWithMidtrans}
+                        disabled={!canCheckout || !midtransConfig.data?.enabled || midtransCheckout.isPending}
+                      >
+                        {midtransCheckout.isPending ? (
+                          <>
+                            <LoaderCircle size={16} className="button-spinner" /> {t("Opening Midtrans...")}
+                          </>
+                        ) : (
+                          <>
+                            <CreditCard size={16} /> {t("Pay now ·")} {formatInRegion(subtotal, DEFAULT_REGION)}
+                          </>
+                        )}
+                      </button>
+                      <p className="wise-hint">
+                        {t(
+                          midtransConfig.data?.enabled
+                            ? "QRIS, bank virtual account, e-wallet (GoPay, ShopeePay, DANA) or card, via Midtrans."
+                            : "Online payment is not available right now."
+                        )}
+                      </p>
+                    </div>
+                  )}
+
+                  {paymentMethods.includes("wise") && (
                   <div className="wise-checkout-box">
                     <label className="wise-currency-row">
                       {t("Pay by bank transfer in")}
@@ -622,7 +702,9 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
                       )}
                     </p>
                   </div>
+                  )}
 
+                  {paymentMethods.includes("crypto") && (
                   <button
                     className={`secondary-button crypto-checkout-button ${cryptoCheckout.isPending ? "is-loading" : ""}`}
                     onClick={handlePayWithCrypto}
@@ -638,6 +720,7 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
                       </>
                     )}
                   </button>
+                  )}
 
                   <button
                     className="secondary-button request-checkout-button"

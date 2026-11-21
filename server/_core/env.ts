@@ -33,7 +33,23 @@ export const ENV = {
     .split(",")
     .map(code => code.trim().toUpperCase())
     .filter(code => /^[A-Z]{3}$/.test(code)),
+  /**
+   * Optional JSON file with the shop's Wise receiving bank details per currency.
+   * Used instead of the account-details API, which personal API tokens cannot read in production.
+   */
+  wiseAccountsFile: process.env.WISE_ACCOUNTS_FILE || "wise-accounts.json",
+  /** Percentage added on top of Wise's mid-market rate when converting rupiah totals. */
+  wiseRateMarkupPercent: Math.max(0, Number(process.env.WISE_RATE_MARKUP_PERCENT) || 0),
+  /** Incoming Wise payments older than this are never imported (e.g. the go-live date). Empty: last 14 days. */
+  wiseSyncSince: process.env.WISE_SYNC_SINCE ? new Date(process.env.WISE_SYNC_SINCE) : null,
+  /** Minutes between automatic Wise statement checks; 0 turns the background check off. */
+  wiseSyncMinutes: Math.max(0, Number(process.env.WISE_SYNC_MINUTES ?? 5) || 0),
   nowpaymentsIpnSecret: process.env.NOWPAYMENTS_IPN_SECRET ?? "",
+  /** API key for Snap and the status API (a scoped access key or the merchant server key). */
+  midtransServerKey: process.env.MIDTRANS_SERVER_KEY ?? "",
+  /** Key Midtrans signs notifications with: the merchant server key. Defaults to MIDTRANS_SERVER_KEY. */
+  midtransSignatureKey: process.env.MIDTRANS_SIGNATURE_KEY || process.env.MIDTRANS_SERVER_KEY || "",
+  midtransEnv: (process.env.MIDTRANS_ENV === "production" ? "production" : "sandbox") as "production" | "sandbox",
 };
 
 let ephemeralSessionSecret: string | null = null;

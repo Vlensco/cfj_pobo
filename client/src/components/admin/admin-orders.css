@@ -111,3 +111,118 @@
 .shipping-form .shipping-save:disabled {
   opacity: 0.6;
 }
+
+/* ---- Wise payments review ---- */
+.wise-payments-panel {
+  margin: 0 0 24px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface, #fff);
+}
+.wise-payments-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.wise-payments-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 1rem;
+}
+.wise-payments-count {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #fde68a;
+  color: #78350f;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.wise-payments-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.wise-payments-empty {
+  margin: 14px 0 0;
+  opacity: 0.7;
+  font-size: 0.9rem;
+}
+.wise-payments-list {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.wise-payment {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.wise-payment.is-suggested {
+  border-color: #60a5fa;
+}
+.wise-payment.is-review {
+  border-color: #f59e0b;
+}
+.wise-payment-main,
+.wise-payment-side {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.wise-payment-side {
+  align-items: flex-end;
+}
+.wise-payment-meta {
+  font-size: 0.8rem;
+  opacity: 0.7;
+}
+.wise-payment-note {
+  font-size: 0.85rem;
+  color: #92400e;
+}
+.wise-payment-status {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.wise-payment-status.is-matched {
+  color: #15803d;
+}
+.wise-payment-order {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.wise-payment-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.wise-payment-controls input {
+  width: 150px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 0.85rem;
+}
+.wise-payment-controls button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px;
+  font-size: 0.8rem;
+}

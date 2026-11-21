@@ -1,17 +1,24 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { COOKIE_NAME, ONE_YEAR_MS } from "../../shared/const";
+import { isSignupCountry } from "../../shared/payments";
 import * as db from "../db";
 import { getSessionCookieOptions } from "../_core/cookies";
 import { ENV } from "../_core/env";
 import { buildLocalOpenId, sdk } from "../_core/sdk";
 import { hashPassword, verifyPassword } from "../_core/password";
 import { safeEqual } from "../_core/security";
-import { publicProcedure, router } from "../_core/trpc";
+import { protectedProcedure, publicProcedure, router } from "../_core/trpc";
 import type { TrpcContext } from "../_core/context";
 
 const ADMIN_SESSION_MS = 1000 * 60 * 60 * 24 * 7;
 const ADMIN_NAME = "CFJ Administrator";
+
+const countrySchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .refine(isSignupCountry, "Choose your country from the list.");
 
 const customerLoginMethods = ["customer_login", "customer_registration", "checkout_login", "checkout_register"] as const;
 
@@ -25,7 +32,21 @@ async function startSession(
 }
 
 export const authRouter = router({
-  me: publicProcedure.query(opts => opts.ctx.user),
+  /** The signed-in account, without its password hash. */
+  me: publicProcedure.query(({ ctx }) => {
+    if (!ctx.user) return null;
+    const { passwordHash: _passwordHash, ...user } = ctx.user;
+    return user;
+  }),
+
+  /** Saves the customer's country, which decides the payment methods offered at checkout. */
+  setCountry: protectedProcedure.input(z.object({ country: countrySchema })).mutation(async ({ ctx, input }) => {
+    if (!(await db.getReachableDb())) {
+      throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "Your country could not be saved. Please try again shortly." });
+    }
+    await db.upsertUser({ openId: ctx.user.openId, country: input.country });
+    return { country: input.country };
+  }),
 
   /**
    * Customer sign-in / registration with an email and password. The email is
@@ -41,6 +62,8 @@ export const authRouter = router({
         phone: z.string().trim().max(40).optional(),
         password: z.string().min(8, "Password must be at least 8 characters").max(200),
         loginMethod: z.enum(customerLoginMethods).optional(),
+        /** Asked at registration; sign-in keeps the saved country unless the account has none yet. */
+        country: countrySchema.optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {
@@ -68,11 +91,16 @@ export const authRouter = router({
       // Signing in keeps the saved profile; only registration sets the name.
       const name = isRegistration ? input.name : existing?.name || input.name;
       const phone = input.phone || existing?.phone || undefined;
+      if (isRegistration && !input.country) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Choose your country." });
+      }
+      const country = isRegistration ? input.country : existing?.country || input.country || undefined;
       await db.upsertUser({
         openId,
         name,
         email: input.email,
         phone,
+        country,
         role: "user",
         loginMethod: input.loginMethod || "customer_login",
         lastSignedIn: new Date(),
@@ -89,7 +117,7 @@ export const authRouter = router({
 
       return {
         success: true,
-        user: { openId, name, email: input.email, phone, role: "user" },
+        user: { openId, name, email: input.email, phone, country: country ?? null, role: "user" },
       };
     }),
 

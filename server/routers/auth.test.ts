@@ -19,6 +19,7 @@ function createAuthContext(): { ctx: TrpcContext; clearedCookies: CookieCall[] }
     email: "sample@example.com",
     name: "Sample User",
     phone: "+6281234567890",
+    country: null,
     passwordHash: null,
     loginMethod: "manus",
     role: "user",

@@ -3,6 +3,7 @@ import { getAppOrigin } from "../_core/security";
 import { protectedProcedure, router } from "../_core/trpc";
 import { createCryptoInvoice } from "../modules/payments/nowpayments";
 import { describeOrderLine, recordOnlinePaymentOrder } from "../modules/orders/orderRequests";
+import { assertPaymentMethodAllowed } from "../modules/payments/paymentAccess";
 import { cartItemsSchema, priceCart } from "./cart";
 
 /** NOWPayments caps `order_description`; keep the summary well inside it. */
@@ -17,6 +18,7 @@ export const nowpaymentsRouter = router({
       })
     )
     .mutation(async ({ ctx, input }) => {
+      assertPaymentMethodAllowed(ctx.user, "crypto");
       const { lines, subtotal } = priceCart(input.items);
       const orderDescription = lines
         .map(line => `${line.quantity}x ${describeOrderLine(line)}`)

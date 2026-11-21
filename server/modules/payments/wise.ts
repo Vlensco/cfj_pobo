@@ -1,4 +1,6 @@
 import axios from "axios";
+import { existsSync, readFileSync } from "fs";
+import { resolve } from "path";
 import { ENV } from "../../_core/env";
 
 /**
@@ -60,11 +62,52 @@ async function getProfileId(): Promise<number> {
   return profile.id;
 }
 
-/** Wise masks account details that have not been activated yet (e.g. "8xx00xxxxx"). */
-const isMasked = (value: string) => /x{2,}/i.test(value);
+/**
+ * Wise masks account details that have not been activated yet with lowercase x (e.g. "8xx00xxxxx").
+ * Case-sensitive on purpose: real SWIFT codes end in an uppercase branch code such as "TRWIUS35XXX".
+ */
+const isMasked = (value: string) => /x{2,}/.test(value);
+
+/**
+ * Shape of the accounts file: currency → receive option title → ordered label/value pairs, e.g.
+ * { "USD": { "Local transfer": { "Account holder": "…", "Routing number (ACH)": "…" } } }
+ */
+type AccountsFile = Record<string, Record<string, Record<string, string>>>;
+
+/** Parses the accounts file, skipping malformed currencies and empty values. */
+export function parseAccountsFile(raw: string): Map<string, WiseBankAccount> {
+  const parsed = JSON.parse(raw) as AccountsFile;
+  const byCurrency = new Map<string, WiseBankAccount>();
+  for (const [code, options] of Object.entries(parsed ?? {})) {
+    const currency = code.trim().toUpperCase();
+    if (!/^[A-Z]{3}$/.test(currency) || !options || typeof options !== "object") continue;
+    const receiveOptions = Object.entries(options)
+      .map(([title, details]) => ({
+        title,
+        details: Object.entries(details ?? {})
+          .filter(([label, value]) => label.trim() && typeof value === "string" && value.trim())
+          .map(([label, value]) => ({ label: label.trim(), value: value.trim() })),
+      }))
+      .filter(option => option.details.length > 0);
+    if (receiveOptions.length > 0) byCurrency.set(currency, { currency, receiveOptions });
+  }
+  return byCurrency;
+}
+
+function loadAccountsFile(): Map<string, WiseBankAccount> | null {
+  const path = resolve(process.cwd(), ENV.wiseAccountsFile);
+  if (!existsSync(path)) return null;
+  return parseAccountsFile(readFileSync(path, "utf8"));
+}
 
 async function loadAccounts(): Promise<Map<string, WiseBankAccount>> {
   if (cachedAccounts && Date.now() - cachedAccounts.fetchedAt < DETAILS_TTL_MS) return cachedAccounts.byCurrency;
+
+  const fromFile = loadAccountsFile();
+  if (fromFile) {
+    cachedAccounts = { byCurrency: fromFile, fetchedAt: Date.now() };
+    return fromFile;
+  }
 
   const profileId = await getProfileId();
   const { data } = await wiseClient().get<AccountDetailsResponse>(`/v1/profiles/${profileId}/account-details`);
@@ -100,12 +143,76 @@ export async function getWiseBankAccount(currency: string): Promise<WiseBankAcco
   return { ...account, isSandboxPreview: ENV.wiseEnv !== "production" };
 }
 
-/** Converts a rupiah amount into `currency` with Wise's live mid-market rate, rounded up to the cent. */
+/**
+ * Converts a rupiah amount into `currency` with Wise's live mid-market rate plus the configured
+ * markup, rounded up to the cent. The returned rate is the one the customer is charged.
+ */
 export async function convertIdrWithWise(idrAmount: number, currency: string): Promise<{ amount: number; rate: number }> {
   const { data } = await wiseClient().get<Array<{ rate: number }>>("/v1/rates", {
     params: { source: "IDR", target: currency.toUpperCase() },
   });
-  const rate = data[0]?.rate;
-  if (!rate || rate <= 0) throw new Error(`Wise returned no IDR→${currency} rate.`);
-  return { amount: Math.ceil(idrAmount * rate * 100) / 100, rate };
+  const midRate = data[0]?.rate;
+  if (!midRate || midRate <= 0) throw new Error(`Wise returned no IDR→${currency} rate.`);
+  const rate = midRate * (1 + ENV.wiseRateMarkupPercent / 100);
+  // Round before ceil so float noise (e.g. 35.0000000001) does not add a cent.
+  return { amount: Math.ceil(Math.round(idrAmount * rate * 1e6) / 1e4) / 100, rate };
+}
+
+export type WiseCredit = {
+  /** Wise's transaction reference, unique per credit, e.g. "TRANSFER-2504220975". */
+  wiseReference: string;
+  currency: string;
+  amount: number;
+  senderName: string | null;
+  paymentReference: string | null;
+  description: string | null;
+  receivedAt: Date;
+};
+
+type StatementTransaction = {
+  type?: string;
+  date?: string;
+  amount?: { value?: number; currency?: string };
+  referenceNumber?: string;
+  details?: { type?: string; description?: string; senderName?: string; paymentReference?: string };
+};
+
+/** Incoming bank transfers (deposits) on the shop's Wise balances since `since`, for the accepted currencies. */
+export async function fetchWiseCredits(since: Date, until = new Date()): Promise<WiseCredit[]> {
+  const profileId = await getProfileId();
+  const client = wiseClient();
+  const { data: balances } = await client.get<Array<{ id: number; currency: string }>>(
+    `/v4/profiles/${profileId}/balances`,
+    { params: { types: "STANDARD" } }
+  );
+
+  const credits: WiseCredit[] = [];
+  for (const balance of balances.filter(item => ENV.wiseCurrencies.includes(item.currency))) {
+    const { data } = await client.get<{ transactions?: StatementTransaction[] }>(
+      `/v1/profiles/${profileId}/balance-statements/${balance.id}/statement.json`,
+      {
+        params: {
+          currency: balance.currency,
+          intervalStart: since.toISOString(),
+          intervalEnd: until.toISOString(),
+          type: "COMPACT",
+        },
+      }
+    );
+    for (const transaction of data.transactions ?? []) {
+      // Only money sent in by someone; top-ups, conversions and refunds are not customer payments.
+      if (transaction.type !== "CREDIT" || transaction.details?.type !== "DEPOSIT") continue;
+      if (!transaction.referenceNumber || !transaction.amount?.value || !transaction.date) continue;
+      credits.push({
+        wiseReference: transaction.referenceNumber,
+        currency: (transaction.amount.currency || balance.currency).toUpperCase(),
+        amount: transaction.amount.value,
+        senderName: transaction.details.senderName?.trim() || null,
+        paymentReference: transaction.details.paymentReference?.trim() || null,
+        description: transaction.details.description?.trim() || null,
+        receivedAt: new Date(transaction.date),
+      });
+    }
+  }
+  return credits;
 }

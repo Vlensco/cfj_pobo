@@ -8,8 +8,10 @@ const cartItem = { key: "junction-ls-Ink-M", product: productCatalog[0], color: 
 const mocks = vi.hoisted(() => ({
   mutate: vi.fn(),
   useMutation: vi.fn(),
-  user: { name: "Nadia", email: "nadia@example.com" } as { name: string; email: string } | null,
+  user: { name: "Nadia", email: "nadia@example.com", country: "US" } as { name: string; email: string; country: string | null } | null,
+  setCountry: vi.fn(),
   cartErrors: [] as Array<{ error: string | null }>,
+  midtransEnabled: false,
 }));
 vi.mock("@/contexts/CartContext", () => ({
   useCart: () => ({
@@ -34,6 +36,10 @@ vi.mock("@/lib/trpc", () => ({
       config: { useQuery: () => ({ data: { enabled: true, currencies: ["USD", "EUR"] } }) },
       createTransfer: { useMutation: () => ({ mutate: vi.fn(), isPending: false }) },
     },
+    midtrans: {
+      config: { useQuery: () => ({ data: { enabled: mocks.midtransEnabled } }) },
+      createTransaction: { useMutation: () => ({ mutate: mocks.mutate, isPending: false }) },
+    },
     crypto: {
       createInvoice: { useMutation: () => ({ mutate: vi.fn(), isPending: false }) },
     },
@@ -42,6 +48,7 @@ vi.mock("@/lib/trpc", () => ({
     auth: {
       me: { useQuery: () => ({ data: mocks.user }) },
       loginCustomer: { useMutation: () => ({ mutate: vi.fn(), isPending: false }) },
+      setCountry: { useMutation: () => ({ mutate: mocks.setCountry, isPending: false }) },
       logout: { useMutation: () => ({ mutate: vi.fn(), isPending: false }) },
     },
     useUtils: () => ({ invalidate: vi.fn(), auth: { me: { invalidate: vi.fn() } }, orderRequests: { myOrders: { invalidate: vi.fn() } } }),
@@ -63,8 +70,10 @@ function openRequestForm() {
 describe("storefront interactions", () => {
   beforeEach(() => {
     mocks.mutate.mockReset();
-    mocks.user = { name: "Nadia", email: "nadia@example.com" };
+    mocks.user = { name: "Nadia", email: "nadia@example.com", country: "US" };
+    mocks.setCountry.mockReset();
     mocks.cartErrors = [{ error: null }];
+    mocks.midtransEnabled = false;
     mocks.useMutation.mockImplementation(
       (handlers: { onSuccess: (data: { reference: string; subtotal: number }) => void }) => ({
         mutate: (input: unknown) => {
@@ -184,5 +193,44 @@ describe("storefront interactions", () => {
     expect((screen.getByRole("button", { name: /pay with wise/i }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole("button", { name: /pay with crypto/i }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole("button", { name: /request these pieces/i }) as HTMLButtonElement).disabled).toBe(true);
+  });
+  it("offers Indonesian customers Midtrans only", () => {
+    mocks.midtransEnabled = true;
+    mocks.user = { name: "Nadia", email: "nadia@example.com", country: "ID" };
+    render(
+      <StoreShell>
+        <div>Content</div>
+      </StoreShell>
+    );
+    fireEvent.click(screen.getByRole("button", { name: /shopping bag with 1 items/i }));
+    expect(screen.queryByRole("button", { name: /pay with wise/i })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /pay now/i }));
+    expect(mocks.mutate).toHaveBeenCalledWith(expect.objectContaining({ customerEmail: "nadia@example.com" }));
+    expect(screen.queryByRole("button", { name: /pay with crypto/i })).toBeNull();
+  });
+  it("offers customers abroad Wise and crypto, not Midtrans", () => {
+    mocks.midtransEnabled = true;
+    render(
+      <StoreShell>
+        <div>Content</div>
+      </StoreShell>
+    );
+    fireEvent.click(screen.getByRole("button", { name: /shopping bag with 1 items/i }));
+    expect(screen.getByRole("button", { name: /pay with wise/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /pay with crypto/i })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /pay now/i })).toBeNull();
+  });
+  it("asks an account without a country to choose one before showing payments", () => {
+    mocks.user = { name: "Nadia", email: "nadia@example.com", country: null };
+    render(
+      <StoreShell>
+        <div>Content</div>
+      </StoreShell>
+    );
+    fireEvent.click(screen.getByRole("button", { name: /shopping bag with 1 items/i }));
+    expect(screen.queryByRole("button", { name: /pay with wise/i })).toBeNull();
+    fireEvent.change(screen.getByLabelText(/country/i), { target: { value: "GB" } });
+    fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
+    expect(mocks.setCountry).toHaveBeenCalledWith({ country: "GB" });
   });
 });

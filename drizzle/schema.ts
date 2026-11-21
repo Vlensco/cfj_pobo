@@ -28,6 +28,8 @@ export const users = pgTable("users", {
   name: text("name"),
   email: varchar("email", { length: 320 }),
   phone: varchar("phone", { length: 64 }),
+  /** ISO 3166-1 alpha-2 country the customer chose at sign-up; decides the payment methods offered. */
+  country: varchar("country", { length: 2 }),
   passwordHash: text("password_hash"),
   loginMethod: varchar("login_method", { length: 64 }),
   role: userRoleEnum("role").default("user").notNull(),
@@ -280,6 +282,39 @@ export const customizationUploads = pgTable("customization_uploads", {
 });
 
 export type CustomizationUpload = typeof customizationUploads.$inferSelect;
+
+export const wisePaymentStatusEnum = pgEnum("wise_payment_status", ["matched", "suggested", "review", "ignored"]);
+
+/**
+ * Money received on the shop's Wise account, read from the balance statements. Each credit is
+ * stored once (keyed by Wise's reference number) and matched to a Wise order when it is certain;
+ * everything else waits for an admin.
+ */
+export const wisePayments = pgTable(
+  "wise_payments",
+  {
+    id: serial("id").primaryKey(),
+    /** Wise's own transaction reference, e.g. "TRANSFER-2504220975". */
+    wiseReference: varchar("wise_reference", { length: 64 }).notNull().unique(),
+    currency: varchar("currency", { length: 3 }).notNull(),
+    amount: numeric("amount", { precision: 14, scale: 2 }).notNull(),
+    senderName: text("sender_name"),
+    /** What the sender typed as the payment reference. */
+    paymentReference: text("payment_reference"),
+    description: text("description"),
+    receivedAt: timestamp("received_at", { withTimezone: true }).notNull(),
+    status: wisePaymentStatusEnum("status").notNull(),
+    /** Order the payment was matched to, or the order the system suggests for review. */
+    orderReference: varchar("order_reference", { length: 32 }),
+    /** Why the payment needs review, shown to the admin. */
+    note: text("note"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+  },
+  table => [index("wise_payments_status_idx").on(table.status)]
+);
+
+export type WisePayment = typeof wisePayments.$inferSelect;
 
 /**
  * Follow-up reminder settings table

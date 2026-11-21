@@ -3,6 +3,7 @@ import { trpc } from "@/lib/trpc";
 import { CheckCircle2, X } from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { CountrySelect } from "./CountrySelect";
 
 type AuthTab = "login" | "register";
 
@@ -18,6 +19,7 @@ export function CustomerAuthModal({ open, onClose }: { open: boolean; onClose: (
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
+  const [country, setCountry] = useState("");
   const utils = trpc.useUtils();
 
   const loginMutation = trpc.auth.loginCustomer.useMutation({
@@ -65,6 +67,7 @@ export function CustomerAuthModal({ open, onClose }: { open: boolean; onClose: (
       phone: phone || undefined,
       password,
       loginMethod: isRegister ? "customer_registration" : "customer_login",
+      country: isRegister ? country || undefined : undefined,
     });
   };
 
@@ -112,6 +115,12 @@ export function CustomerAuthModal({ open, onClose }: { open: boolean; onClose: (
                 onChange={event => setName(event.target.value)}
                 autoComplete="name"
               />
+            </div>
+          )}
+
+          {isRegister && (
+            <div className="auth-input-group">
+              <CountrySelect value={country} onChange={setCountry} />
             </div>
           )}
 

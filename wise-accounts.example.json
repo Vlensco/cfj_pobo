@@ -1,0 +1,25 @@
+{
+  "USD": {
+    "Local transfer": {
+      "Account holder": "YOUR COMPANY NAME",
+      "Routing number (ACH)": "000000000",
+      "Account number": "0000000000",
+      "Account type": "Checking",
+      "Bank name and address": "Bank name, street, city, country"
+    },
+    "International (SWIFT)": {
+      "Account holder": "YOUR COMPANY NAME",
+      "SWIFT/BIC": "XXXXXXXXXXX",
+      "Account number": "0000000000",
+      "Bank name and address": "Bank name, street, city, country"
+    }
+  },
+  "EUR": {
+    "Bank transfer (SEPA / SWIFT)": {
+      "Account holder": "YOUR COMPANY NAME",
+      "IBAN": "XX00 0000 0000 0000",
+      "SWIFT/BIC": "XXXXXXXXXXX",
+      "Bank name and address": "Bank name, street, city, country"
+    }
+  }
+}

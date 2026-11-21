@@ -23,12 +23,13 @@ import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { Link, useSearch } from "wouter";
 
-type Provider = "stripe" | "wise" | "nowpayments";
+type Provider = "stripe" | "wise" | "nowpayments" | "midtrans";
 
 const PROVIDER_LABELS: Record<Provider, string> = {
   stripe: "Payment confirmed · Stripe",
   wise: "Payment confirmed · Wise",
   nowpayments: "Crypto payment successful",
+  midtrans: "Payment confirmed · Midtrans",
 };
 
 const FULFILMENT_STEPS = [
@@ -54,6 +55,10 @@ function readCheckoutReturn(search: string): { provider: Provider; reference: st
   const sessionId = params.get("session_id");
   if (sessionId) return { provider: "stripe", reference: `TR-${sessionId.slice(-8).toUpperCase()}`, sessionId };
 
+  // Before the crypto check: Midtrans also appends its own order_id to the finish URL.
+  const midtransReference = params.get("provider") === "midtrans" ? params.get("ref") : null;
+  if (midtransReference) return { provider: "midtrans", reference: midtransReference };
+
   const cryptoOrderId = params.get("order_id");
   if (cryptoOrderId) return { provider: "nowpayments", reference: cryptoOrderId };
 
@@ -76,6 +81,15 @@ export default function OrderSuccess() {
   const wiseQuery = trpc.wise.instructions.useQuery(
     { reference: checkout?.reference || "" },
     { enabled: checkout?.provider === "wise", staleTime: 60000, retry: false }
+  );
+  const midtransQuery = trpc.midtrans.status.useQuery(
+    { reference: checkout?.reference || "" },
+    {
+      enabled: checkout?.provider === "midtrans",
+      retry: false,
+      // Keep checking while the customer finishes paying (e.g. scanning a QRIS code).
+      refetchInterval: query => (query.state.data?.isPaid ? false : 5000),
+    }
   );
 
   // Empty the bag and remember the order in "My Orders", once per completed checkout.
@@ -116,6 +130,15 @@ export default function OrderSuccess() {
     );
   }
 
+  if (checkout.provider === "midtrans" && midtransQuery.isLoading) {
+    return (
+      <div className="container order-success is-centered">
+        <LoaderCircle className="animate-spin" size={32} />
+        <p>{t("Checking your payment with Midtrans...")}</p>
+      </div>
+    );
+  }
+
   if (checkout.provider === "stripe" && sessionQuery.isLoading) {
     return (
       <div className="container order-success is-centered">
@@ -126,10 +149,12 @@ export default function OrderSuccess() {
   }
 
   const session = sessionQuery.data;
-  // Stripe is the only provider whose payment status can be confirmed from this page.
+  // Stripe and Midtrans payments are confirmed with the provider; Wise and crypto rely on the stored order status.
   const wise = wiseQuery.data;
   const isAwaitingPayment =
-    (checkout.provider === "stripe" && session?.paymentStatus !== "paid") || (checkout.provider === "wise" && !wise?.isPaid);
+    (checkout.provider === "stripe" && session?.paymentStatus !== "paid") ||
+    (checkout.provider === "wise" && !wise?.isPaid) ||
+    (checkout.provider === "midtrans" && !midtransQuery.data?.isPaid);
   const currency = session?.currency || "IDR";
   const trackHref = `/track?ref=${encodeURIComponent(checkout.reference)}`;
   const BadgeIcon =
@@ -195,7 +220,16 @@ export default function OrderSuccess() {
               <strong>
                 {wise.amount.toFixed(2)} {wise.currency}
               </strong>
+              <button type="button" onClick={() => copyValue(wise.amount.toFixed(2))} title={t("Copy")}>
+                <Copy size={14} />
+              </button>
             </div>
+            <p className="wise-note is-warning">
+              {t(
+                "Put {reference} in the payment reference / description field and send the exact amount, including the cents. Your payment is then confirmed automatically.",
+                { reference: wise.reference }
+              )}
+            </p>
             <div className="wise-detail">
               <span>{t("Payment reference")}</span>
               <code>{wise.reference}</code>

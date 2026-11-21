@@ -5,11 +5,14 @@ import { protectedProcedure, publicProcedure, router } from "../_core/trpc";
 import { getOrderRequestByReference } from "../db";
 import { recordOnlinePaymentOrder } from "../modules/orders/orderRequests";
 import { convertIdrWithWise, getWiseBankAccount, getWiseCurrencies, isWiseConfigured } from "../modules/payments/wise";
+import { assertPaymentMethodAllowed } from "../modules/payments/paymentAccess";
+import {
+  makeAmountUnique,
+  WISE_AMOUNT_NOTE as AMOUNT_NOTE,
+  WISE_REFERENCE_PREFIX as REFERENCE_PREFIX,
+} from "../modules/payments/wiseMatching";
+import { loadPendingWiseOrders } from "../modules/payments/wiseSync";
 import { cartItemsSchema, priceCart } from "./cart";
-
-const REFERENCE_PREFIX = "TR-WS-";
-/** Written into the order notes so the transfer instructions can be shown again later. */
-const AMOUNT_NOTE = /^Wise transfer amount: ([\d.]+) ([A-Z]{3})$/m;
 
 function toWiseError(error: unknown, fallback: string): TRPCError {
   if (error instanceof TRPCError) return error;
@@ -40,6 +43,7 @@ export const wiseRouter = router({
       if (!isWiseConfigured()) {
         throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Wise payments are not available right now." });
       }
+      assertPaymentMethodAllowed(ctx.user, "wise");
       if (!getWiseCurrencies().includes(currency)) {
         throw new TRPCError({ code: "BAD_REQUEST", message: `Payments in ${currency} are not accepted.` });
       }
@@ -48,7 +52,11 @@ export const wiseRouter = router({
       const reference = `${REFERENCE_PREFIX}${nanoid(8).toUpperCase().replace(/[^A-Z0-9]/g, "X")}`;
 
       try {
-        const { amount, rate } = await convertIdrWithWise(subtotal, currency);
+        const converted = await convertIdrWithWise(subtotal, currency);
+        const rate = converted.rate;
+        // A few extra cents make the amount unique among unpaid orders, so a transfer that is
+        // missing the reference can still be traced to this order.
+        const amount = makeAmountUnique(converted.amount, currency, await loadPendingWiseOrders());
         const instructions = await buildInstructions(reference, amount, currency);
 
         await recordOnlinePaymentOrder({

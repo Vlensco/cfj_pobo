@@ -12,6 +12,7 @@ import { PaginationControl } from "@/components/PaginationControl";
 import { productCatalog } from "@/data/catalog";
 import { downloadOrderCsv, downloadOrderReport } from "@/lib/adminExport";
 import { AdminOrder, ORDER_STATUS_LABELS, OrderRequestStatus } from "@/lib/adminOrders";
+import { WisePaymentsPanel } from "@/components/admin/WisePaymentsPanel";
 import { getDatePreset } from "@/lib/adminMonitoring";
 import { formatPrice } from "@/lib/money";
 import { trpc } from "@/lib/trpc";
@@ -275,6 +276,8 @@ export default function AdminOrders() {
             </div>
             {orders.map(order => {
               const isSelected = selected?.id === order.id;
+              // Wise orders are bank transfers the admin confirms by hand, so "contacted" means "paid" for them.
+              const isWise = order.reference.startsWith("TR-WS-");
               return (
                 <article className={`order-row ${isSelected ? "selected" : ""}`} key={order.id}>
                   <button
@@ -297,9 +300,9 @@ export default function AdminOrders() {
                         <button
                           disabled={update.isPending || isPreview}
                           onClick={() => update.mutate({ id: order.id, status: "contacted" })}
-                          aria-label={`Mark ${order.reference} as Contacted`}
+                          aria-label={`Mark ${order.reference} as ${isWise ? "Paid" : "Contacted"}`}
                         >
-                          Contact
+                          {isWise ? "Mark as Paid" : "Contact"}
                         </button>
                         <button
                           disabled={update.isPending || isPreview}
@@ -463,6 +466,8 @@ export default function AdminOrders() {
           </button>
         </div>
       </div>
+
+      {!isPreview && <WisePaymentsPanel />}
 
       <div className="admin-toolbar">
         <div className="status-filters">

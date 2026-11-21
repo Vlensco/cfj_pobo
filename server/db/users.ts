@@ -16,7 +16,7 @@ export async function upsertUser(user: InsertUser): Promise<void> {
   }
   const values: InsertUser = { openId: user.openId };
   const updateSet: Record<string, unknown> = {};
-  (["name", "email", "phone", "loginMethod"] as const).forEach(field => {
+  (["name", "email", "phone", "country", "loginMethod"] as const).forEach(field => {
     if (user[field] !== undefined) {
       const normalized = user[field] ?? null;
       values[field] = normalized;

@@ -57,15 +57,27 @@ PostgreSQL 14 server.
 
 ## Payments
 
-- **Wise**: Wise has no hosted checkout, so customers pay by bank transfer to the
-  shop's Wise account. Checkout converts the IDR total with Wise's live rate and
-  shows the account details plus an order reference (`TR-WS-…`). Confirm the
-  payment in Wise, then mark the order as paid in the admin dashboard.
-  Env: `WISE_API_TOKEN`, `WISE_ENV` (`sandbox` | `production`), `WISE_CURRENCIES`.
+The customer's country (chosen at sign-up, preselected from the detected region)
+decides the methods: **Indonesia → Midtrans only**, every other country → Wise or
+crypto. The server enforces the same rule (`shared/payments.ts`).
+
+- **Midtrans** (Indonesia): Snap checkout in IDR (QRIS, VA, e-wallet, card), order
+  reference `TR-MT-…`. Orders are marked paid automatically from the notification at
+  `/api/midtrans/notification` (set it in the Midtrans dashboard) or when the order page
+  re-checks the status. Env: `MIDTRANS_SERVER_KEY`, `MIDTRANS_SIGNATURE_KEY`, `MIDTRANS_ENV`.
+- **Wise** (abroad): bank transfer to the shop's Wise account. Checkout converts the IDR
+  total with Wise's live rate (plus `WISE_RATE_MARKUP_PERCENT`), adds a few cents so the
+  amount is unique, and shows the bank details from `wise-accounts.json` (see
+  `wise-accounts.example.json`; kept out of git) with an order reference (`TR-WS-…`).
+  The server reads the Wise balance statements every `WISE_SYNC_MINUTES`: a payment that
+  carries the reference and the full amount settles its order automatically; the rest
+  appear under **Wise payments** in the admin dashboard to confirm or set aside.
+  Env: `WISE_API_TOKEN`, `WISE_ENV`, `WISE_PROFILE_ID`, `WISE_CURRENCIES`, `WISE_SYNC_SINCE`.
 - **NOWPayments**: crypto invoices (BTC / USDT) with an IPN webhook at `/api/nowpayments/webhook`.
 
 Every checkout requires a signed-in customer account, and the bag is validated
-against the catalog before payment is allowed.
+against the catalog before payment is allowed. Schema changes for these features are in
+`drizzle/manual/2026-11-21_user_country_and_wise_payments.sql`.
 
 ## Scripts
 

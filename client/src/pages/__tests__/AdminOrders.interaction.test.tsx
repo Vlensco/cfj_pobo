@@ -9,6 +9,9 @@ const mocks = vi.hoisted(() => ({
   mutate: vi.fn(),
   invalidate: vi.fn(),
   refetchExport: vi.fn(),
+  approve: vi.fn(),
+  ignore: vi.fn(),
+  wisePayments: [] as Array<Record<string, unknown>>,
 }));
 vi.mock("@/_core/hooks/useAuth", () => ({
   useAuth: () => ({ user: { role: "admin" }, loading: false, isAuthenticated: true }),
@@ -20,10 +23,17 @@ vi.mock("@/lib/trpc", () => ({
       exportRows: { useQuery: mocks.useExport },
       updateStatus: { useMutation: mocks.useUpdate },
     },
+    adminWise: {
+      list: { useQuery: () => ({ data: { payments: mocks.wisePayments, openCount: mocks.wisePayments.length }, isLoading: false }) },
+      sync: { useMutation: () => ({ mutate: vi.fn(), isPending: false }) },
+      approve: { useMutation: () => ({ mutate: mocks.approve, isPending: false }) },
+      ignore: { useMutation: () => ({ mutate: mocks.ignore, isPending: false }) },
+    },
     auth: { logout: { useMutation: () => ({ mutate: vi.fn() }) } },
     analytics: { getStats: { useQuery: () => ({ data: { totalAddToBag: 10, todayAddToBag: 3, topProducts: [] } }) } },
     useUtils: () => ({
       adminOrders: { list: { invalidate: mocks.invalidate } },
+      adminWise: { list: { invalidate: vi.fn() } },
       auth: { me: { invalidate: vi.fn() } },
     }),
   },
@@ -187,6 +197,41 @@ describe("admin order dashboard", () => {
     expect(mocks.mutate).toHaveBeenCalledWith({ id: 1, status: "contacted" });
     fireEvent.click(screen.getByRole("button", { name: "Mark TR-READY123 as Closed" }));
     expect(mocks.mutate).toHaveBeenCalledWith({ id: 1, status: "closed" });
+  });
+  it("lets an admin confirm a suggested Wise payment or set it aside", () => {
+    mocks.wisePayments = [
+      {
+        id: 4,
+        wiseReference: "TRANSFER-1",
+        amount: "35.37",
+        currency: "USD",
+        senderName: "Jane Doe",
+        paymentReference: "invoice",
+        receivedAt: new Date("2026-11-21T08:00:00Z"),
+        status: "suggested",
+        orderReference: "TR-WS-DSO5JMMD",
+        note: "No reference; the amount 35.37 USD matches this order only.",
+      },
+    ];
+    render(<AdminOrders />);
+    expect(screen.getByText("1 to review")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /confirm/i }));
+    expect(mocks.approve).toHaveBeenCalledWith({ id: 4, orderReference: "TR-WS-DSO5JMMD" });
+    fireEvent.click(screen.getByRole("button", { name: /not a shop payment/i }));
+    expect(mocks.ignore).toHaveBeenCalledWith({ id: 4 });
+    mocks.wisePayments = [];
+  });
+  it("labels the quick action on a New Wise transfer as Mark as Paid", () => {
+    mocks.useList.mockReturnValue({
+      data: { orders: [{ ...orders[0], id: 9, reference: "TR-WS-ABCD1234" }], total: 1, totalPages: 1 },
+      isLoading: false,
+      isError: false,
+    });
+    render(<AdminOrders />);
+    const markPaid = screen.getByRole("button", { name: "Mark TR-WS-ABCD1234 as Paid" });
+    expect(markPaid.textContent).toBe("Mark as Paid");
+    fireEvent.click(markPaid);
+    expect(mocks.mutate).toHaveBeenCalledWith({ id: 9, status: "contacted" });
   });
   it("shows ranked requested pieces and focuses the list on overdue New requests", async () => {
     render(<AdminOrders />);

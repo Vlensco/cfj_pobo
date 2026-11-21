@@ -1,7 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { COOKIE_NAME, ONE_YEAR_MS } from "../../shared/const";
-import { isSignupCountry } from "../../shared/payments";
+import { isCountryCode } from "../../shared/countries";
 import * as db from "../db";
 import { getSessionCookieOptions } from "../_core/cookies";
 import { ENV } from "../_core/env";
@@ -18,7 +18,7 @@ const countrySchema = z
   .string()
   .trim()
   .toUpperCase()
-  .refine(isSignupCountry, "Choose your country from the list.");
+  .refine(isCountryCode, "Choose your country from the list.");
 
 const customerLoginMethods = ["customer_login", "customer_registration", "checkout_login", "checkout_register"] as const;
 

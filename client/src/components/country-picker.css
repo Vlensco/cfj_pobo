@@ -1,0 +1,179 @@
+/* Searchable country picker used at sign-up and checkout. Matches the auth form inputs. */
+.country-picker {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+}
+.country-picker-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+.country-picker-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 14px;
+  border: 1px solid var(--chalk);
+  border-radius: 3px;
+  background: #fafbf8;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  text-transform: none;
+  letter-spacing: normal;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.country-picker-trigger:hover,
+.country-picker-trigger.is-open,
+.country-picker-trigger:focus-visible {
+  border-color: var(--pitch);
+  outline: none;
+}
+.country-picker-trigger.is-open {
+  box-shadow: 0 0 0 3px rgba(21, 23, 26, 0.06);
+}
+.country-picker-trigger svg {
+  flex: none;
+  opacity: 0.6;
+  transition: transform 0.15s ease;
+}
+.country-picker-trigger.is-open svg {
+  transform: rotate(180deg);
+}
+.country-picker-value {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.country-picker-placeholder {
+  font-weight: 400;
+  color: #8c8e88;
+}
+.country-picker-code {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 3px;
+  background: #e9ece5;
+  color: #3f4a37;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.country-picker-hint {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+  color: #6b6d67;
+}
+.country-picker-field {
+  position: relative;
+}
+.country-picker-panel {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--pitch);
+  border-radius: 4px;
+  background: var(--paper);
+  box-shadow: 0 14px 36px rgba(21, 23, 26, 0.16);
+  overflow: hidden;
+}
+.country-picker-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  color: #6b6d67;
+}
+.country-picker .country-picker-search input,
+.country-picker .country-picker-search input:focus {
+  flex: 1;
+  box-shadow: none;
+  border-radius: 0;
+  min-width: 0;
+  border: 0;
+  padding: 4px 0;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink);
+  outline: none;
+}
+.country-picker-list {
+  max-height: 260px;
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  list-style: none;
+  overscroll-behavior: contain;
+}
+.country-picker-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 3px;
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+.country-picker-option.is-active {
+  background: #f1f3ee;
+}
+.country-picker-option[aria-selected="true"] {
+  font-weight: 600;
+}
+.country-picker-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.country-picker-badge {
+  flex: none;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #e8efe2;
+  color: #3f5a2c;
+  font-size: 10px;
+  font-weight: 700;
+}
+.country-picker-empty {
+  padding: 14px 10px;
+  font-size: 13px;
+  color: #8c8e88;
+}

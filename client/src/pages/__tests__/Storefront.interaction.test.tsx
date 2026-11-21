@@ -229,7 +229,9 @@ describe("storefront interactions", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: /shopping bag with 1 items/i }));
     expect(screen.queryByRole("button", { name: /pay with wise/i })).toBeNull();
-    fireEvent.change(screen.getByLabelText(/country/i), { target: { value: "GB" } });
+    fireEvent.click(screen.getByRole("button", { name: /country/i }));
+    fireEvent.change(screen.getByRole("combobox", { name: /search country/i }), { target: { value: "united king" } });
+    fireEvent.click(screen.getByRole("option", { name: /united kingdom/i }));
     fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
     expect(mocks.setCountry).toHaveBeenCalledWith({ country: "GB" });
   });

@@ -220,6 +220,24 @@ describe("storefront interactions", () => {
     expect(screen.getByRole("button", { name: /pay with crypto/i })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /pay now/i })).toBeNull();
   });
+  it("lets a customer change their country from the bag", () => {
+    mocks.user = { name: "Nadia", email: "nadia@example.com", country: "ID" };
+    mocks.midtransEnabled = true;
+    render(
+      <StoreShell>
+        <div>Content</div>
+      </StoreShell>
+    );
+    fireEvent.click(screen.getByRole("button", { name: /shopping bag with 1 items/i }));
+    expect(screen.getByText(/paying from indonesia/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /change country/i }));
+    expect(screen.queryByRole("button", { name: /pay now/i })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /country/i, expanded: false }));
+    fireEvent.change(screen.getByRole("combobox", { name: /search country/i }), { target: { value: "singa" } });
+    fireEvent.click(screen.getByRole("option", { name: /singapore/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
+    expect(mocks.setCountry).toHaveBeenCalledWith({ country: "SG" });
+  });
   it("asks an account without a country to choose one before showing payments", () => {
     mocks.user = { name: "Nadia", email: "nadia@example.com", country: null };
     render(

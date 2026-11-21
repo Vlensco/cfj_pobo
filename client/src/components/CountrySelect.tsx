@@ -15,7 +15,7 @@ import "./country-picker.css";
 const DISPLAY_LOCALES = { en: "en", id: "id", zh: "zh-CN" } as const;
 
 /** Country names in the visitor's language, falling back to English and then the code. */
-function useCountryNames() {
+export function useCountryNames() {
   const { language } = useLanguage();
   return useMemo(() => {
     const make = (locale: string) => {

@@ -23,7 +23,7 @@ import {
 import { FormEvent, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Link, useLocation } from "wouter";
-import { CountrySelect } from "./CountrySelect";
+import { CountrySelect, useCountryNames } from "./CountrySelect";
 
 type DrawerStage = "bag" | "auth" | "request" | "sent";
 type CheckoutAuthTab = "register" | "login";
@@ -136,6 +136,8 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
   const [customerNotes, setCustomerNotes] = useState("");
   const [customerPassword, setCustomerPassword] = useState("");
   const [customerCountry, setCustomerCountry] = useState("");
+  const [isChangingCountry, setIsChangingCountry] = useState(false);
+  const countryNames = useCountryNames();
   const [, navigate] = useLocation();
 
   // Each bag line is checked with the checkout rules, so incomplete customisations block payment up front.
@@ -190,7 +192,10 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
   const paymentMethods = paymentMethodsForCountry(user?.country);
   const midtransConfig = trpc.midtrans.config.useQuery(undefined, { staleTime: 10 * 60 * 1000 });
   const saveCountry = trpc.auth.setCountry.useMutation({
-    onSuccess: () => utils.auth.me.invalidate(),
+    onSuccess: async () => {
+      await utils.auth.me.invalidate();
+      setIsChangingCountry(false);
+    },
     onError: error => toast.error(error.message || t("Your country could not be saved.")),
   });
   const midtransCheckout = trpc.midtrans.createTransaction.useMutation({
@@ -622,7 +627,23 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
                   </div>
                 ) : (
                 <div className="checkout-actions">
-                  {paymentMethods.length === 0 && (
+                  {user.country && !isChangingCountry && (
+                    <p className="checkout-country-line">
+                      {t("Paying from {country}", { country: countryNames(user.country).name })}
+                      <button
+                        type="button"
+                        className="text-button"
+                        onClick={() => {
+                          setCustomerCountry(user.country || "");
+                          setIsChangingCountry(true);
+                        }}
+                      >
+                        {t("Change country")}
+                      </button>
+                    </p>
+                  )}
+
+                  {(paymentMethods.length === 0 || isChangingCountry) && (
                     <div className="wise-checkout-box">
                       <p className="wise-hint">{t("Choose your country to see the payment methods available to you.")}</p>
                       <CountrySelect value={customerCountry} onChange={setCustomerCountry} />
@@ -633,10 +654,15 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
                       >
                         {t("Continue")}
                       </button>
+                      {isChangingCountry && (
+                        <button type="button" className="text-button" onClick={() => setIsChangingCountry(false)}>
+                          {t("Cancel")}
+                        </button>
+                      )}
                     </div>
                   )}
 
-                  {paymentMethods.includes("midtrans") && (
+                  {!isChangingCountry && paymentMethods.includes("midtrans") && (
                     <div className="wise-checkout-box">
                       <button
                         className={`primary-button checkout-button card-checkout-button ${midtransCheckout.isPending ? "is-loading" : ""}`}
@@ -663,7 +689,7 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
                     </div>
                   )}
 
-                  {paymentMethods.includes("wise") && (
+                  {!isChangingCountry && paymentMethods.includes("wise") && (
                   <div className="wise-checkout-box">
                     <label className="wise-currency-row">
                       {t("Pay by bank transfer in")}
@@ -704,7 +730,7 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
                   </div>
                   )}
 
-                  {paymentMethods.includes("crypto") && (
+                  {!isChangingCountry && paymentMethods.includes("crypto") && (
                   <button
                     className={`secondary-button crypto-checkout-button ${cryptoCheckout.isPending ? "is-loading" : ""}`}
                     onClick={handlePayWithCrypto}

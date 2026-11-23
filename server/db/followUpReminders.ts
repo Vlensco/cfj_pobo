@@ -1,19 +1,24 @@
-import { and, desc, eq, inArray, lte } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, lte, notInArray, or } from "drizzle-orm";
+import { SHIPPED_STAGES } from "../../shared/orderPayments";
 import { followUpReminderDeliveries, followUpReminderSettings, orderRequests } from "../../drizzle/schema";
 import { getOverdueCutoff, getReminderDateKey } from "../modules/followUp/followUpMonitoring";
 import { getDb } from "./client";
+
+const notShippedYet = () =>
+  or(isNull(orderRequests.fulfillmentStage), notInArray(orderRequests.fulfillmentStage, [...SHIPPED_STAGES]));
 
 // -------------------------------------------------------------
 // Follow-up reminders
 // -------------------------------------------------------------
 
+/** Paid orders still not shipped a day after payment. */
 export async function claimFollowUpReminderCandidates(now = new Date()) {
   const db = await getDb();
   if (!db) return null;
   const candidates = await db
     .select()
     .from(orderRequests)
-    .where(and(eq(orderRequests.status, "new"), lte(orderRequests.createdAt, getOverdueCutoff(now))))
+    .where(and(eq(orderRequests.paymentStatus, "paid"), notShippedYet(), lte(orderRequests.paidAt, getOverdueCutoff(now))))
     .orderBy(desc(orderRequests.createdAt))
     .limit(100);
   if (!candidates.length) return { orders: [], claimToken: null };

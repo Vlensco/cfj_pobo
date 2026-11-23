@@ -1,30 +1,51 @@
 import { ENV } from "../../_core/env";
 import { sendMail } from "../../_core/mailer";
-import { describeOrderLine, type OrderRequestLine } from "../orders/orderRequests";
+import { getOrderRequestByReference } from "../../db";
+import { paymentMethodLabel } from "../../../shared/orderPayments";
+import { parseRequestedPieces } from "../../../shared/orderRequests";
+import { type OrderRequestLine } from "../orders/orderRequests";
+import {
+  buttons,
+  callout,
+  detailsTable,
+  escapeHtml,
+  formatIdr,
+  itemsTable,
+  itemTextLine,
+  paragraph,
+  renderEmail,
+  sectionTitle,
+  statusPill,
+  whatsappLink,
+  withProductImages,
+  type EmailButton,
+} from "./emailLayout";
 
-const METHOD_BY_PREFIX: Array<[prefix: string, label: string]> = [
-  ["TR-MT-", "Midtrans"],
-  ["TR-WS-", "Wise bank transfer"],
-  ["TR-CRYPTO-", "Crypto (NOWPayments)"],
-];
+export { paymentMethodLabel };
 
-/** The payment method an order reference belongs to, e.g. "TR-MT-…" → "Midtrans". */
-export function paymentMethodLabel(reference: string): string {
-  return METHOD_BY_PREFIX.find(([prefix]) => reference.startsWith(prefix))?.[1] ?? "Order request";
+/** Phone stored when an online checkout did not ask for one. */
+const PLACEHOLDER_PHONE = "+628123456789";
+const PLACEHOLDER_EMAIL = /@(terrace\.study|terrace\.example|example\.(com|org|net))$/i;
+
+/** Opens the admin with this order selected. */
+export const adminOrderLink = (reference: string) => `${ENV.appUrl}/admin/orders?ref=${encodeURIComponent(reference)}`;
+
+function recipients(): string {
+  return ENV.ownerNotifyEmail
+    .split(",")
+    .map(value => value.trim())
+    .filter(Boolean)
+    .join(", ");
 }
 
-const formatIdr = (amount: number) => `Rp${Math.round(amount).toLocaleString("id-ID")}`;
-const adminLink = () => (ENV.appUrl ? `${ENV.appUrl}/admin/orders` : "/admin/orders");
-
-function sendToOwner(subject: string, lines: Array<string | null | undefined>) {
-  const recipients = ENV.ownerNotifyEmail.split(",").map(value => value.trim()).filter(Boolean);
-  if (recipients.length === 0) return;
-  const text = [...lines.filter(line => line !== null && line !== undefined), "", `Admin: ${adminLink()}`].join("\n");
+function sendToOwner(subject: string, text: string[], html: string) {
+  const to = recipients();
+  if (!to) return;
   // Never awaited by checkout or webhooks: a slow or failing mailbox must not hold up a payment.
-  void sendMail({ to: recipients.join(", "), subject, text });
+  void sendMail({ to, subject, text: text.join("\n"), html });
 }
 
-export type NewOrderEmail = {
+type OwnerOrder = {
   reference: string;
   customerName?: string | null;
   email?: string | null;
@@ -34,32 +55,108 @@ export type NewOrderEmail = {
   notes?: string | null;
 };
 
-/** Email to the owner as soon as an order is placed (paid or not yet). */
-export function notifyOwnerNewOrder(order: NewOrderEmail) {
-  const method = paymentMethodLabel(order.reference);
-  sendToOwner(`🛒 New order ${order.reference} · ${formatIdr(order.subtotal)} · ${method}`, [
-    `New order ${order.reference}`,
-    `Payment: ${method} (awaiting payment)`,
-    "",
-    `Customer: ${order.customerName || "-"}`,
-    `Email: ${order.email || "-"}`,
-    order.phone ? `Phone: ${order.phone}` : null,
-    "",
-    "Items:",
-    ...order.lines.map(line => `- ${line.quantity}× ${describeOrderLine(line)} · ${line.color}, ${line.size} · ${formatIdr(line.lineTotal)}`),
-    "",
-    `Total: ${formatIdr(order.subtotal)}`,
-    order.notes ? `\nNotes:\n${order.notes}` : null,
-  ]);
+const realEmail = (email?: string | null) => (email && !PLACEHOLDER_EMAIL.test(email) ? email : null);
+const realPhone = (phone?: string | null) => (phone && phone !== PLACEHOLDER_PHONE ? phone : null);
+
+/** Open-in-admin plus one-tap WhatsApp / email to the customer. */
+function ownerButtons(order: OwnerOrder): EmailButton[] {
+  const greeting = `Halo ${order.customerName || ""}, ini dari CFJ soal pesanan ${order.reference}.`;
+  const whatsapp = whatsappLink(realPhone(order.phone), greeting);
+  const email = realEmail(order.email);
+  return [
+    { label: "Open in admin", href: adminOrderLink(order.reference) },
+    ...(whatsapp ? [{ label: "WhatsApp customer", href: whatsapp, secondary: true }] : []),
+    ...(email
+      ? [{ label: "Email customer", href: `mailto:${email}?subject=${encodeURIComponent(`Your CFJ order ${order.reference}`)}`, secondary: true }]
+      : []),
+  ];
 }
 
-/** Email to the owner when a payment is confirmed and the order can be prepared. */
-export function notifyOwnerOrderPaid(reference: string, detail: string) {
-  sendToOwner(`✅ Paid: ${reference} · ${paymentMethodLabel(reference)}`, [
-    `Order ${reference} is paid and ready to prepare.`,
-    `Payment: ${paymentMethodLabel(reference)}`,
-    detail,
-  ]);
+function customerSection(order: OwnerOrder): string {
+  const email = realEmail(order.email);
+  const phone = realPhone(order.phone);
+  return (
+    sectionTitle("Customer") +
+    detailsTable([
+      ["Name", order.customerName || "-"],
+      ["Email", email, email ? `mailto:${email}` : undefined],
+      ["Phone", phone, whatsappLink(phone) ?? undefined],
+    ]) +
+    (order.notes
+      ? sectionTitle("Notes") +
+        `<div style="font-size:13px;line-height:20px;color:#111;white-space:pre-wrap;background:#f4f2ee;border-radius:8px;padding:12px 14px;">${escapeHtml(order.notes)}</div>`
+      : "")
+  );
+}
+
+function customerText(order: OwnerOrder): string[] {
+  return [
+    `Customer: ${order.customerName || "-"}`,
+    `Email: ${realEmail(order.email) || "-"}`,
+    realPhone(order.phone) ? `Phone: ${realPhone(order.phone)}` : "",
+    order.notes ? `\nNotes:\n${order.notes}` : "",
+  ].filter(Boolean);
+}
+
+async function sendOrderEmail(order: OwnerOrder, kind: "paid" | "request", paymentDetail?: string) {
+  const method = paymentMethodLabel(order.reference);
+  const items = await withProductImages(order.lines);
+  const isPaid = kind === "paid";
+  const heading = isPaid ? `Paid — ready to pack` : `New order request`;
+  const subject = isPaid
+    ? `✅ Paid ${order.reference} · ${formatIdr(order.subtotal)} · ${order.customerName || "customer"}`
+    : `🛒 New order request ${order.reference} · ${formatIdr(order.subtotal)}`;
+
+  const html = renderEmail({
+    preheader: `${order.reference} · ${formatIdr(order.subtotal)} · ${order.customerName || ""}`,
+    pill: isPaid ? statusPill("PAID", "success") : statusPill("AWAITING PAYMENT", "warning"),
+    heading,
+    body:
+      paragraph(`${order.reference} · ${method}`) +
+      (isPaid
+        ? callout(`Payment confirmed${paymentDetail ? `: ${escapeHtml(paymentDetail)}` : "."}`, "success")
+        : callout("No online payment yet. Contact the customer to arrange payment and delivery.", "warning")) +
+      buttons(ownerButtons(order)) +
+      sectionTitle(`Items (${order.lines.reduce((sum, line) => sum + line.quantity, 0)})`) +
+      itemsTable(items, order.subtotal) +
+      customerSection(order),
+    footer: "Order notification for the CFJ shop owner",
+  });
+
+  const text = [
+    `${heading}: ${order.reference}`,
+    `Payment: ${method}${isPaid ? ` — paid${paymentDetail ? ` (${paymentDetail})` : ""}` : " — awaiting payment"}`,
+    "",
+    ...customerText(order),
+    "",
+    "Items:",
+    ...order.lines.map(itemTextLine),
+    "",
+    `Total: ${formatIdr(order.subtotal)}`,
+    "",
+    `Open in admin: ${adminOrderLink(order.reference)}`,
+  ];
+  sendToOwner(subject, text, html);
+}
+
+/** An order request without online payment: the owner has to contact the customer. */
+export function notifyOwnerNewOrder(order: OwnerOrder) {
+  void sendOrderEmail(order, "request").catch(error => console.warn("[Mail] Owner order email failed:", error));
+}
+
+/** A payment was confirmed: the full order, with photos, so the owner can start packing. */
+export async function notifyOwnerOrderPaid(reference: string, detail: string) {
+  try {
+    const order = await getOrderRequestByReference(reference);
+    if (!order) return;
+    await sendOrderEmail(
+      { ...order, lines: parseRequestedPieces(order.items) as OrderRequestLine[] },
+      "paid",
+      detail
+    );
+  } catch (error) {
+    console.warn("[Mail] Owner payment email for", reference, "failed:", error instanceof Error ? error.message : error);
+  }
 }
 
 /** Email to the owner when an incoming Wise transfer needs a decision in the admin. */
@@ -71,13 +168,34 @@ export function notifyOwnerWiseReview(payment: {
   note: string | null;
   orderReference: string | null;
 }) {
-  sendToOwner(`⚠️ Wise payment to check: ${payment.amount} ${payment.currency}`, [
-    `A Wise transfer of ${payment.amount} ${payment.currency} could not be matched automatically.`,
-    `Sender: ${payment.senderName || "-"}`,
-    `Reference typed by sender: ${payment.paymentReference || "(none)"}`,
-    payment.orderReference ? `Likely order: ${payment.orderReference}` : null,
-    payment.note ? `Why: ${payment.note}` : null,
-    "",
-    "Open Admin → Wise payments to confirm or set it aside.",
-  ]);
+  const adminLink = payment.orderReference ? adminOrderLink(payment.orderReference) : `${ENV.appUrl}/admin/orders`;
+  const html = renderEmail({
+    preheader: `${payment.amount} ${payment.currency} from ${payment.senderName || "unknown sender"}`,
+    pill: statusPill("NEEDS REVIEW", "warning"),
+    heading: `Wise payment to check: ${payment.amount} ${payment.currency}`,
+    body:
+      paragraph("This transfer could not be matched to an order automatically.") +
+      detailsTable([
+        ["Amount", `${payment.amount} ${payment.currency}`],
+        ["Sender", payment.senderName || "-"],
+        ["Reference", payment.paymentReference || "(none)"],
+        ["Likely order", payment.orderReference],
+        ["Why", payment.note],
+      ]) +
+      buttons([{ label: "Review in admin", href: adminLink }]),
+    footer: "Order notification for the CFJ shop owner",
+  });
+  sendToOwner(
+    `⚠️ Wise payment to check: ${payment.amount} ${payment.currency}`,
+    [
+      `A Wise transfer of ${payment.amount} ${payment.currency} could not be matched automatically.`,
+      `Sender: ${payment.senderName || "-"}`,
+      `Reference typed by sender: ${payment.paymentReference || "(none)"}`,
+      payment.orderReference ? `Likely order: ${payment.orderReference}` : null,
+      payment.note ? `Why: ${payment.note}` : null,
+      "",
+      `Open Admin → Wise payments: ${adminLink}`,
+    ].filter((line): line is string => line !== null),
+    html
+  );
 }

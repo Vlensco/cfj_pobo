@@ -121,6 +121,8 @@ describe("order request pricing", () => {
       subtotal: 1888000,
       currency: "IDR",
       status: "contacted",
+      paymentStatus: "paid",
+      paidAt: null,
       fulfillmentStage: "in_packaging",
       courierName: "JNE Express",
       trackingNumber: "TRC-TEST1234-ID",

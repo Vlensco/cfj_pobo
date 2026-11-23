@@ -7,6 +7,8 @@ const mocks = vi.hoisted(() => ({
   useExport: vi.fn(),
   useUpdate: vi.fn(),
   mutate: vi.fn(),
+  markPaid: vi.fn(),
+  cancel: vi.fn(),
   invalidate: vi.fn(),
   refetchExport: vi.fn(),
   approve: vi.fn(),
@@ -22,6 +24,8 @@ vi.mock("@/lib/trpc", () => ({
       list: { useQuery: mocks.useList },
       exportRows: { useQuery: mocks.useExport },
       updateStatus: { useMutation: mocks.useUpdate },
+      markPaid: { useMutation: () => ({ mutate: mocks.markPaid, isPending: false }) },
+      cancel: { useMutation: () => ({ mutate: mocks.cancel, isPending: false }) },
     },
     adminWise: {
       list: { useQuery: () => ({ data: { payments: mocks.wisePayments, openCount: mocks.wisePayments.length }, isLoading: false }) },
@@ -32,7 +36,7 @@ vi.mock("@/lib/trpc", () => ({
     auth: { logout: { useMutation: () => ({ mutate: vi.fn() }) } },
     analytics: { getStats: { useQuery: () => ({ data: { totalAddToBag: 10, todayAddToBag: 3, topProducts: [] } }) } },
     useUtils: () => ({
-      adminOrders: { list: { invalidate: mocks.invalidate } },
+      adminOrders: { list: { invalidate: mocks.invalidate }, exportRows: { invalidate: vi.fn() } },
       adminWise: { list: { invalidate: vi.fn() } },
       auth: { me: { invalidate: vi.fn() } },
     }),
@@ -64,6 +68,7 @@ const orders = [
     subtotal: 1888000,
     currency: "IDR",
     status: "new",
+    paymentStatus: "pending",
     createdAt: new Date("2026-08-26"),
   },
   {
@@ -77,12 +82,19 @@ const orders = [
     subtotal: 928000,
     currency: "IDR",
     status: "closed",
+    paymentStatus: "paid",
+    fulfillmentStage: "dispatched",
     createdAt: new Date("2026-08-25"),
   },
 ];
 describe("admin order dashboard", () => {
   beforeEach(() => {
+    window.localStorage.clear();
+    window.history.replaceState(null, "", "/admin/orders");
+    vi.spyOn(window, "confirm").mockReturnValue(true);
     mocks.mutate.mockReset();
+    mocks.markPaid.mockReset();
+    mocks.cancel.mockReset();
     mocks.refetchExport.mockResolvedValue({ data: orders });
     mocks.useList.mockReturnValue({
       data: {
@@ -92,9 +104,10 @@ describe("admin order dashboard", () => {
         pageSize: 10,
         totalPages: 2,
         summary: {
-          new: { count: 9, amount: 3000000, change: 20 },
-          contacted: { count: 2, amount: 1500000, change: -33 },
-          closed: { count: 1, amount: 928000, change: 0 },
+          pending: { count: 9, amount: 3000000, change: 20 },
+          paid: { count: 2, amount: 1500000, change: -33 },
+          to_ship: { count: 1, amount: 928000, change: 0 },
+          lost: { count: 1, amount: 500000, change: 0 },
           comparisonLabel: "previous 30 days",
         },
         trend: [
@@ -112,91 +125,89 @@ describe("admin order dashboard", () => {
     mocks.useExport.mockReturnValue({ refetch: mocks.refetchExport, isFetching: false });
     mocks.useUpdate.mockReturnValue({ mutate: mocks.mutate, isPending: false });
   });
-  afterEach(cleanup);
-  it("filters requests, reveals detail data, and updates a status", () => {
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+  const lastInput = () => mocks.useList.mock.lastCall?.[0];
+
+  it("shows payment and shipping per order, reveals details and saves the shipping stage", () => {
     render(<AdminOrders />);
     expect(screen.getByText("TR-READY123")).toBeTruthy();
+    expect(screen.getAllByText("Pending").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Shipped").length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole("button", { name: "View TR-READY123" }));
     expect(screen.getByText("Please contact after 5pm.")).toBeTruthy();
     expect(screen.getAllByText("Junction Long Sleeve").length).toBeGreaterThan(0);
-    fireEvent.change(screen.getByLabelText("Request status"), { target: { value: "in_packaging" } });
-    expect(mocks.mutate).toHaveBeenCalledWith(expect.objectContaining({ id: 1, status: "contacted" }));
-    fireEvent.click(screen.getByRole("button", { name: /^New$/ }));
-    expect(mocks.useList).toHaveBeenLastCalledWith(
-      expect.objectContaining({ status: "new", search: undefined, productId: undefined, page: 1, pageSize: 10 }),
-      expect.objectContaining({ enabled: true })
-    );
+    fireEvent.change(screen.getByLabelText("Shipping stage"), { target: { value: "in_packaging" } });
+    expect(mocks.mutate).toHaveBeenCalledWith(expect.objectContaining({ id: 1, fulfillmentStage: "in_packaging" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Paid$/ }));
+    expect(lastInput()).toMatchObject({ view: "paid", search: undefined, productId: undefined, page: 1, pageSize: 10 });
   });
-  it("shows a distinct error state instead of an empty request list", () => {
+  it("shows a distinct error state instead of an empty order list", () => {
     mocks.useList.mockReturnValue({ data: undefined, isLoading: false, isError: true });
     render(<AdminOrders />);
-    expect(screen.getByText("Requests could not be loaded.")).toBeTruthy();
+    expect(screen.getByText("Orders could not be loaded.")).toBeTruthy();
   });
-  it("searches, filters by date, moves to the next page, and exports compatible reports", async () => {
+  it("searches, picks a custom date range, moves to the next page, and exports reports", async () => {
     render(<AdminOrders />);
-    fireEvent.change(screen.getByPlaceholderText("Search customer name or request number"), {
-      target: { value: "Nadia" },
-    });
+    fireEvent.change(screen.getByPlaceholderText("Search name, email or order number"), { target: { value: "Nadia" } });
     fireEvent.change(screen.getByLabelText("Start date"), { target: { value: "2026-08-01" } });
     await waitFor(() =>
-      expect(mocks.useList).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          status: undefined,
-          search: "Nadia",
-          productId: undefined,
-          startDate: "2026-08-01",
-          endDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
-          page: 1,
-          pageSize: 10,
-        }),
-        expect.objectContaining({ enabled: true })
-      )
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    expect(mocks.useList).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        status: undefined,
+      expect(lastInput()).toMatchObject({
+        view: "all",
         search: "Nadia",
-        productId: undefined,
         startDate: "2026-08-01",
-        page: 2,
+        endDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+        page: 1,
         pageSize: 10,
-      }),
-      expect.objectContaining({ enabled: true })
+      })
     );
+    expect(screen.getByText(/Custom range/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(lastInput()).toMatchObject({ search: "Nadia", startDate: "2026-08-01", page: 2 });
     fireEvent.click(screen.getByRole("button", { name: /Export XLSX/i }));
-    await waitFor(() => expect(mocks.refetchExport).toHaveBeenCalled());
     await waitFor(() => expect(exportMocks.downloadOrderReport).toHaveBeenCalledWith(orders));
     fireEvent.click(screen.getByRole("button", { name: /Export CSV/i }));
     await waitFor(() => expect(exportMocks.downloadOrderCsv).toHaveBeenCalledWith(orders));
   });
-  it("shows monitoring totals, the daily trend, and applies quick date presets", async () => {
+  it("applies today / this week / this month presets and remembers the choice", async () => {
     render(<AdminOrders />);
     expect(screen.getByText("Daily submissions")).toBeTruthy();
-    expect(screen.getByText("4 submissions")).toBeTruthy();
-    expect(
-      screen.getByText(content => content.includes("3.000.000") && content.includes("requested value"))
-    ).toBeTruthy();
+    expect(screen.getByText(content => content.includes("3.000.000") && content.includes("waiting for payment"))).toBeTruthy();
     expect(screen.getByText(/\+20% vs previous 30 days/i)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Last 7 days" }));
-    await waitFor(() =>
-      expect(mocks.useList.mock.lastCall?.[0]).toMatchObject({
-        startDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
-        endDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
-        page: 1,
-      })
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Today" }));
+    await waitFor(() => expect(lastInput()?.startDate).toBe(lastInput()?.endDate));
+    fireEvent.click(screen.getByRole("button", { name: "This week" }));
+    await waitFor(() => expect(new Date(`${lastInput()?.startDate}T12:00:00`).getDay()).toBe(1));
     fireEvent.click(screen.getByRole("button", { name: "This month" }));
-    await waitFor(() => expect(mocks.useList.mock.lastCall?.[0]?.startDate).toMatch(/^\d{4}-\d{2}-01$/));
+    await waitFor(() => expect(lastInput()?.startDate).toMatch(/^\d{4}-\d{2}-01$/));
+    expect(JSON.parse(window.localStorage.getItem("cfj-admin-orders-range") ?? "{}")).toEqual({ preset: "month" });
   });
-  it("filters by product type and applies inline New-status actions", async () => {
+  it("marks an unpaid order paid and cancels one from the detail panel", async () => {
     render(<AdminOrders />);
     fireEvent.change(screen.getByLabelText("Product type"), { target: { value: "junction-ls" } });
-    await waitFor(() => expect(mocks.useList.mock.lastCall?.[0]).toMatchObject({ productId: "junction-ls", page: 1 }));
-    fireEvent.click(screen.getByRole("button", { name: "Mark TR-READY123 as Contacted" }));
-    expect(mocks.mutate).toHaveBeenCalledWith({ id: 1, status: "contacted" });
-    fireEvent.click(screen.getByRole("button", { name: "Mark TR-READY123 as Closed" }));
-    expect(mocks.mutate).toHaveBeenCalledWith({ id: 1, status: "closed" });
+    await waitFor(() => expect(lastInput()).toMatchObject({ productId: "junction-ls", page: 1 }));
+    fireEvent.click(screen.getByRole("button", { name: "Mark TR-READY123 as paid" }));
+    expect(mocks.markPaid).toHaveBeenCalledWith({ id: 1 });
+    // A paid order has no Mark paid button.
+    expect(screen.queryByRole("button", { name: "Mark TR-CLOSED456 as paid" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "View TR-READY123" }));
+    fireEvent.click(screen.getByRole("button", { name: /Cancel order/i }));
+    expect(mocks.cancel).toHaveBeenCalledWith({ id: 1 });
+  });
+  it("offers WhatsApp only for real phone numbers", () => {
+    render(<AdminOrders />);
+    // +628123456789 is the placeholder stored for checkouts without a phone.
+    expect(screen.queryByRole("link", { name: "WhatsApp Nadia Pratama" })).toBeNull();
+    const raka = screen.getByRole("link", { name: "WhatsApp Raka" });
+    expect(raka.getAttribute("href")).toMatch(/^https:\/\/wa\.me\/62811111111\?text=/);
+  });
+  it("opens the order linked from an email, searching all dates", async () => {
+    window.history.replaceState(null, "", "/admin/orders?ref=tr-ready123");
+    render(<AdminOrders />);
+    expect(lastInput()).toMatchObject({ search: "TR-READY123", startDate: "2024-01-01" });
+    await waitFor(() => expect(screen.getByText("Please contact after 5pm.")).toBeTruthy());
   });
   it("lets an admin confirm a suggested Wise payment or set it aside", () => {
     mocks.wisePayments = [
@@ -221,26 +232,11 @@ describe("admin order dashboard", () => {
     expect(mocks.ignore).toHaveBeenCalledWith({ id: 4 });
     mocks.wisePayments = [];
   });
-  it("labels the quick action on a New Wise transfer as Mark as Paid", () => {
-    mocks.useList.mockReturnValue({
-      data: { orders: [{ ...orders[0], id: 9, reference: "TR-WS-ABCD1234" }], total: 1, totalPages: 1 },
-      isLoading: false,
-      isError: false,
-    });
-    render(<AdminOrders />);
-    const markPaid = screen.getByRole("button", { name: "Mark TR-WS-ABCD1234 as Paid" });
-    expect(markPaid.textContent).toBe("Mark as Paid");
-    fireEvent.click(markPaid);
-    expect(mocks.mutate).toHaveBeenCalledWith({ id: 9, status: "contacted" });
-  });
-  it("shows ranked requested pieces and focuses the list on overdue New requests", async () => {
+  it("shows ranked pieces and jumps to To ship from the overdue banner", async () => {
     render(<AdminOrders />);
     expect(screen.getByText("Top requested pieces")).toBeTruthy();
     expect(screen.getByText("5×")).toBeTruthy();
-    expect(screen.getByText("New requests waiting 24h+")).toBeTruthy();
-    fireEvent.click(screen.getAllByRole("button", { name: /Needs follow-up/i })[0]);
-    await waitFor(() =>
-      expect(mocks.useList.mock.lastCall?.[0]).toMatchObject({ status: "new", overdueOnly: true, page: 1 })
-    );
+    fireEvent.click(screen.getByText(/3 paid orders have waited more than 24 hours/));
+    await waitFor(() => expect(lastInput()).toMatchObject({ view: "to_ship", page: 1 }));
   });
 });

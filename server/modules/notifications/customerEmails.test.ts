@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({
   getOrderRequestByReference: vi.fn(),
 }));
 vi.mock("../../_core/mailer", () => ({ sendMail: mocks.sendMail }));
-vi.mock("../../db", () => ({ getOrderRequestByReference: mocks.getOrderRequestByReference }));
+vi.mock("../../db", () => ({ getDb: async () => null, getOrderRequestByReference: mocks.getOrderRequestByReference }));
 vi.mock("../payments/wise", () => ({
   getWiseBankAccount: async () => ({
     currency: "USD",

@@ -17,6 +17,7 @@ import {
  */
 export const userRoleEnum = pgEnum("user_role", ["user", "admin"]);
 export const orderRequestStatusEnum = pgEnum("order_request_status", ["new", "contacted", "closed"]);
+export const orderPaymentStatusEnum = pgEnum("order_payment_status", ["pending", "paid", "expired", "cancelled"]);
 export const reminderDeliveryStatusEnum = pgEnum("reminder_delivery_status", ["claimed", "delivered"]);
 
 /**
@@ -251,6 +252,9 @@ export const orderRequests = pgTable("order_requests", {
   subtotal: integer("subtotal").notNull(),
   currency: varchar("currency", { length: 3 }).notNull().default("IDR"),
   status: orderRequestStatusEnum("status").notNull().default("new"),
+  /** Payment state, separate from fulfilment (see shared/orderPayments.ts). */
+  paymentStatus: orderPaymentStatusEnum("payment_status").notNull().default("pending"),
+  paidAt: timestamp("paid_at", { withTimezone: true }),
   fulfillmentStage: varchar("fulfillment_stage", { length: 32 }).default("placed"),
   courierName: varchar("courier_name", { length: 120 }),
   trackingNumber: varchar("tracking_number", { length: 120 }),
@@ -262,6 +266,7 @@ export const orderRequests = pgTable("order_requests", {
   index("order_requests_status_idx").on(table.status),
   index("order_requests_created_at_idx").on(table.createdAt),
   index("order_requests_user_open_id_idx").on(table.userOpenId),
+  index("order_requests_payment_status_idx").on(table.paymentStatus),
 ]);
 
 export type OrderRequest = typeof orderRequests.$inferSelect;

@@ -55,7 +55,7 @@ describe("Midtrans payment status", () => {
 
   it("marks a new order paid once Midtrans settles the full amount", async () => {
     const { applyMidtransStatus } = await loadModules();
-    mocks.getOrderRequestByReference.mockResolvedValue({ id: 7, status: "new", subtotal: 640000 });
+    mocks.getOrderRequestByReference.mockResolvedValue({ id: 7, status: "new", paymentStatus: "pending", subtotal: 640000 });
     await expect(
       applyMidtransStatus({ order_id: "TR-MT-ABC", transaction_status: "settlement", gross_amount: "640000.00" })
     ).resolves.toBe("paid");
@@ -64,7 +64,7 @@ describe("Midtrans payment status", () => {
 
   it("does not mark underpaid, pending, already-paid or foreign orders", async () => {
     const { applyMidtransStatus } = await loadModules();
-    mocks.getOrderRequestByReference.mockResolvedValue({ id: 7, status: "new", subtotal: 640000 });
+    mocks.getOrderRequestByReference.mockResolvedValue({ id: 7, status: "new", paymentStatus: "pending", subtotal: 640000 });
     await expect(
       applyMidtransStatus({ order_id: "TR-MT-ABC", transaction_status: "settlement", gross_amount: "1000.00" })
     ).resolves.toBe("amount_mismatch");
@@ -73,10 +73,16 @@ describe("Midtrans payment status", () => {
     );
     await expect(applyMidtransStatus({ order_id: "TR-WS-ABC", transaction_status: "settlement" })).resolves.toBe("unknown_order");
 
-    mocks.getOrderRequestByReference.mockResolvedValue({ id: 7, status: "contacted", subtotal: 640000 });
+    mocks.getOrderRequestByReference.mockResolvedValue({ id: 7, status: "contacted", paymentStatus: "paid", subtotal: 640000 });
     await expect(
       applyMidtransStatus({ order_id: "TR-MT-ABC", transaction_status: "settlement", gross_amount: "640000.00" })
     ).resolves.toBe("already_paid");
+
+    // Cancelled by the admin: a late payment is left for a manual check.
+    mocks.getOrderRequestByReference.mockResolvedValue({ id: 7, status: "closed", paymentStatus: "cancelled", subtotal: 640000 });
+    await expect(
+      applyMidtransStatus({ order_id: "TR-MT-ABC", transaction_status: "settlement", gross_amount: "640000.00" })
+    ).resolves.toBe("pending");
     expect(mocks.where).not.toHaveBeenCalled();
   });
 });

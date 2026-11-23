@@ -89,7 +89,7 @@ export const wiseRouter = router({
     if (!order || !match) throw new TRPCError({ code: "NOT_FOUND", message: "Wise order not found." });
 
     try {
-      return { ...(await buildInstructions(order.reference, Number(match[1]), match[2])), isPaid: order.status !== "new" };
+      return { ...(await buildInstructions(order.reference, Number(match[1]), match[2])), isPaid: order.paymentStatus === "paid" };
     } catch (error) {
       throw toWiseError(error, "The Wise bank details could not be loaded.");
     }

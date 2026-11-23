@@ -7,7 +7,7 @@ import { sdk } from "../../_core/sdk";
 export function buildFollowUpReminderContent(orders: Pick<OrderRequest, "reference" | "customerName" | "createdAt">[]): string {
   const listedOrders = orders.slice(0, 5).map(order => `${order.reference} — ${order.customerName}`).join("\n");
   const remainder = orders.length > 5 ? `\n+ ${orders.length - 5} other request(s)` : "";
-  return `${orders.length} New order request${orders.length === 1 ? " is" : "s are"} awaiting follow-up for more than 24 hours.\n\n${listedOrders}${remainder}\n\nOpen /admin/orders and select Needs follow-up to review them.`;
+  return `${orders.length} paid order${orders.length === 1 ? " has" : "s have"} not shipped 24 hours after payment.\n\n${listedOrders}${remainder}\n\nOpen /admin/orders and select To ship to review them.`;
 }
 
 export async function followUpReminderHandler(req: Request, res: Response): Promise<void> {

@@ -1,7 +1,15 @@
 import { CustomizationBadges } from "@/components/orders/CustomizationBadges";
-import { AdminOrder, parseRequestedPieces } from "@/lib/adminOrders";
+import {
+  AdminOrder,
+  parseRequestedPieces,
+  paymentStatusOf,
+  realEmail,
+  timeLeftToPay,
+  whatsappLink,
+} from "@/lib/adminOrders";
 import { formatPrice } from "@/lib/money";
-import { ExternalLink, PackageOpen, Phone, X } from "lucide-react";
+import { PAYMENT_STATUS_LABELS, paymentDueAt, paymentMethodLabel } from "@shared/orderPayments";
+import { Ban, CheckCircle2, ExternalLink, Mail, MessageCircle, PackageOpen, Phone, X } from "lucide-react";
 import { OrderShippingForm, type ShippingUpdate } from "./OrderShippingForm";
 
 type Props = {
@@ -10,20 +18,31 @@ type Props = {
   readOnly: boolean;
   onClose: () => void;
   onSave: (update: ShippingUpdate) => void;
+  onMarkPaid: (order: AdminOrder) => void;
+  onCancel: (order: AdminOrder) => void;
 };
 
-/** Side panel with the selected request's customer, pieces, note, and shipping editor. */
-export function OrderDetailPanel({ order, isSaving, readOnly, onClose, onSave }: Props) {
+const formatDateTime = (date: Date | string) =>
+  new Date(date).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+
+/** Side panel with the selected order's payment, customer, pieces, note, and shipping editor. */
+export function OrderDetailPanel({ order, isSaving, readOnly, onClose, onSave, onMarkPaid, onCancel }: Props) {
   if (!order) {
     return (
       <aside className="order-detail" aria-live="polite">
         <div className="detail-placeholder">
           <PackageOpen size={29} strokeWidth={1.2} />
-          <p>Select a request to view its customer details and pieces.</p>
+          <p>Select an order to view its payment, customer details and pieces.</p>
         </div>
       </aside>
     );
   }
+
+  const payment = paymentStatusOf(order);
+  const isUnpaid = payment === "pending" || payment === "expired";
+  const whatsapp = whatsappLink(order);
+  const email = realEmail(order.email);
+  const timeLeft = payment === "pending" ? timeLeftToPay(order) : null;
 
   return (
     <aside className="order-detail" aria-live="polite">
@@ -37,23 +56,73 @@ export function OrderDetailPanel({ order, isSaving, readOnly, onClose, onSave }:
         </button>
       </div>
 
+      <div className="detail-payment">
+        <div className="detail-payment-head">
+          <span className={`payment-badge ${payment}`}>{PAYMENT_STATUS_LABELS[payment]}</span>
+          <span>{paymentMethodLabel(order.reference)}</span>
+        </div>
+        <dl>
+          <dt>Ordered</dt>
+          <dd>{formatDateTime(order.createdAt)}</dd>
+          {payment === "paid" && order.paidAt && (
+            <>
+              <dt>Paid</dt>
+              <dd>{formatDateTime(order.paidAt)}</dd>
+            </>
+          )}
+          {isUnpaid && (
+            <>
+              <dt>{payment === "pending" ? "Pay before" : "Expired"}</dt>
+              <dd>
+                {formatDateTime(paymentDueAt(order))}
+                {timeLeft ? ` · ${timeLeft}` : ""}
+              </dd>
+            </>
+          )}
+        </dl>
+        {isUnpaid && !readOnly && (
+          <div className="detail-payment-actions">
+            <button type="button" onClick={() => onMarkPaid(order)} disabled={isSaving}>
+              <CheckCircle2 size={14} /> Mark as paid
+            </button>
+            <button type="button" className="danger" onClick={() => onCancel(order)} disabled={isSaving}>
+              <Ban size={14} /> Cancel order
+            </button>
+          </div>
+        )}
+      </div>
+
       <div className="detail-contact">
-        <a href={`mailto:${order.email}`}>{order.email}</a>
-        <a href={`tel:${order.phone}`}>
-          <Phone size={13} /> {order.phone}
-        </a>
+        <div className="detail-contact-buttons">
+          {whatsapp && (
+            <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="contact-button whatsapp">
+              <MessageCircle size={14} /> WhatsApp
+            </a>
+          )}
+          {email && (
+            <a href={`mailto:${email}?subject=${encodeURIComponent(`Your CFJ order ${order.reference}`)}`} className="contact-button">
+              <Mail size={14} /> Email
+            </a>
+          )}
+        </div>
+        {email && <a href={`mailto:${email}`}>{email}</a>}
+        {whatsapp && (
+          <a href={`tel:${order.phone}`}>
+            <Phone size={13} /> {order.phone}
+          </a>
+        )}
         <a
           href={`/track?ref=${encodeURIComponent(order.reference)}`}
           target="_blank"
           rel="noopener noreferrer"
           className="detail-tracking-link"
         >
-          Live Customer Tracking <ExternalLink size={12} />
+          Customer tracking page <ExternalLink size={12} />
         </a>
       </div>
 
       <div className="detail-section">
-        <p className="detail-label">Requested pieces</p>
+        <p className="detail-label">Pieces</p>
         {parseRequestedPieces(order.items).map((piece, index) => (
           <div className="requested-piece" key={`${piece.productId}-${piece.color}-${piece.size}-${index}`}>
             <div className="requested-piece-info">
@@ -71,14 +140,14 @@ export function OrderDetailPanel({ order, isSaving, readOnly, onClose, onSave }:
           </div>
         ))}
         <div className="detail-total">
-          <span>Requested total</span>
+          <span>Total</span>
           <strong>{formatPrice(order.subtotal)}</strong>
         </div>
       </div>
 
       {order.notes && (
         <div className="detail-section">
-          <p className="detail-label">Customer note</p>
+          <p className="detail-label">Notes</p>
           <p className="customer-note">{order.notes}</p>
         </div>
       )}

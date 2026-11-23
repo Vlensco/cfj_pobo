@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import Stripe from "stripe";
 import { eq } from "drizzle-orm";
 import { getDb } from "../../db";
+import { paidFields } from "../orders/orderPayments";
 import { orderLineItems, orderRequests, orders } from "../../../drizzle/schema";
 import { ENV } from "../../_core/env";
 import { assertUnsignedWebhookAllowed, readJsonBody, readRawBody, WebhookRejectedError } from "../../_core/webhooks";
@@ -60,7 +61,7 @@ async function recordCheckoutSession(session: Stripe.Checkout.Session) {
 
   await db
     .update(orderRequests)
-    .set({ status: "contacted", contactedAt: new Date() })
+    .set(paidFields())
     .where(eq(orderRequests.reference, `TR-${shortId}`));
 
   // Line items are only present when the event was sent with `line_items` expanded.

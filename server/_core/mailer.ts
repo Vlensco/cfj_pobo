@@ -17,8 +17,8 @@ function getTransporter(): Transporter {
   return transporter;
 }
 
-/** Sends a plain-text email. Returns false (and logs) instead of throwing, so callers never fail on mail. */
-export async function sendMail(message: { to: string; subject: string; text: string }): Promise<boolean> {
+/** Sends an email (plain text, plus HTML when given). Returns false (and logs) instead of throwing, so callers never fail on mail. */
+export async function sendMail(message: { to: string; subject: string; text: string; html?: string }): Promise<boolean> {
   if (!isMailConfigured() || !message.to) return false;
   try {
     await getTransporter().sendMail({ from: ENV.mailFrom, ...message });

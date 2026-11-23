@@ -52,10 +52,10 @@ export function OrderShippingForm({ order, onSave, isPending, disabled }: Props)
   const locked = disabled || isPending;
 
   const save = (nextStage: string) => {
-    const status = FULFILLMENT_STAGES.find(option => option.value === nextStage)?.status ?? order.status;
+    // The server derives the order status from the payment and the stage.
     onSave({
       id: order.id,
-      status,
+      status: order.status,
       fulfillmentStage: nextStage,
       courierName: courier.trim(),
       trackingNumber: trackingNumber.trim(),
@@ -88,11 +88,11 @@ export function OrderShippingForm({ order, onSave, isPending, disabled }: Props)
       </p>
 
       <div className="shipping-field">
-        <label htmlFor="shipping-stage">Fulfillment Stage / Status</label>
+        <label htmlFor="shipping-stage">Shipping stage</label>
         <select
           id="shipping-stage"
           className="is-strong"
-          aria-label="Request status"
+          aria-label="Shipping stage"
           value={stage}
           disabled={locked}
           onChange={event => changeStage(event.target.value)}

@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import { and, eq } from "drizzle-orm";
 import { getDb } from "../../db";
+import { paidFields } from "../orders/orderPayments";
 import { orderRequests, orders } from "../../../drizzle/schema";
 import { ENV } from "../../_core/env";
 import { assertUnsignedWebhookAllowed, readJsonBody, WebhookRejectedError } from "../../_core/webhooks";
@@ -61,7 +62,7 @@ async function recordPaidInvoice(payload: NowPaymentsIpn, orderId: string) {
   // Only the first confirming IPN changes the order (NOWPayments sends several), so the owner is emailed once.
   const updated = await db
     .update(orderRequests)
-    .set({ status: "contacted", contactedAt: new Date() })
+    .set(paidFields())
     .where(and(eq(orderRequests.reference, orderId), eq(orderRequests.status, "new")))
     .returning({ id: orderRequests.id });
   if (updated.length > 0) {

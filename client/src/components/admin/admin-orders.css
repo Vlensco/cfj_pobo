@@ -226,3 +226,243 @@
   padding: 6px 10px;
   font-size: 0.8rem;
 }
+
+/* -------------------------------------------------------------
+   Orders: payment status, shipping stage, date presets, contact
+   ------------------------------------------------------------- */
+.admin-querybar .date-range {
+  flex-wrap: wrap;
+  width: 100%;
+  row-gap: 8px;
+}
+.date-presets {
+  flex-wrap: wrap;
+}
+.date-presets button.active {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+.admin-querybar.secondary {
+  align-items: center;
+}
+
+.status-summary.payment-summary {
+  grid-template-columns: repeat(4, 1fr);
+}
+.status-summary.payment-summary > button {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  padding: 15px 17px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  text-align: left;
+  color: var(--ink);
+  cursor: pointer;
+  transition: box-shadow 0.15s ease, transform 0.15s ease;
+}
+.status-summary.payment-summary > button:hover {
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06);
+}
+.status-summary.payment-summary > button.active {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+.status-summary.payment-summary .pending { border-top: 3px solid #c58a00; }
+.status-summary.payment-summary .paid { border-top: 3px solid #1e7d3c; }
+.status-summary.payment-summary .to_ship { border-top: 3px solid #2f5fb3; }
+.status-summary.payment-summary .lost { border-top: 3px solid #8a8c87; }
+
+.overdue-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 12px;
+  padding: 10px 14px;
+  border: 1px solid #f1c27d;
+  background: #fff6e5;
+  color: #7a4500;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* Table with Payment + Shipping columns */
+.order-table.with-payment .order-table-head,
+.order-table.with-payment .order-row {
+  grid-template-columns: 130px minmax(0, 1.3fr) 90px 72px 100px 86px 150px;
+}
+.order-table.with-payment .row-quick-actions {
+  grid-column: 7;
+}
+.order-reference {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  word-break: break-all;
+}
+.order-reference small,
+.order-row time small,
+.order-payment small {
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: #6b6d68;
+}
+.order-row time {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.order-payment {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.payment-badge {
+  display: inline-block;
+  padding: 4px 9px;
+  border-radius: 100px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+.payment-badge.pending { background: #fff4d6; color: #8a5a00; border-color: #f5dc9a; }
+.payment-badge.paid { background: #e3f4e8; color: #1e6b36; border-color: #bfe3c9; }
+.payment-badge.expired { background: #eeeeec; color: #5d5f5a; border-color: #d9dad6; }
+.payment-badge.cancelled { background: #fbe9e7; color: #9b2c1d; border-color: #f2c7c0; }
+
+.stage-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.stage-label.inactive { color: #a3a59f; }
+.stage-label.placed { color: #2f5fb3; }
+.stage-label.dispatched,
+.stage-label.delivered { color: #1e6b36; }
+
+.row-quick-actions .row-contact {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid #bfe3c9;
+  border-radius: 100px;
+  color: #1e6b36;
+  background: #f1faf3;
+}
+.row-quick-actions .row-contact:hover {
+  background: #e3f4e8;
+}
+
+/* Detail panel: payment block and contact buttons */
+.detail-payment {
+  margin: 4px 0 16px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fbfaf8;
+}
+.detail-payment-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 11px;
+  color: #5d5f5a;
+}
+.detail-payment dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 14px;
+  margin: 12px 0 0;
+  font-size: 12px;
+}
+.detail-payment dt {
+  color: #6b6d68;
+}
+.detail-payment dd {
+  margin: 0;
+  color: var(--ink);
+}
+.detail-payment-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+.detail-payment-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border: 1px solid var(--ink);
+  background: var(--ink);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.detail-payment-actions button.danger {
+  background: transparent;
+  color: #9b2c1d;
+  border-color: #e3b1a9;
+}
+.detail-payment-actions button:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+.detail-contact-buttons {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.detail-contact .contact-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border: 1px solid var(--ink);
+  border-radius: 100px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: none;
+}
+.detail-contact .contact-button.whatsapp {
+  border-color: #1e7d3c;
+  background: #1e7d3c;
+  color: #fff;
+}
+
+@media (max-width: 1100px) {
+  .status-summary.payment-summary {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (max-width: 800px) {
+  .order-table.with-payment .order-row {
+    grid-template-columns: 1fr;
+  }
+  .order-table.with-payment .order-row-main {
+    grid-template-columns: 1fr auto;
+  }
+  .order-table.with-payment .order-row-main .order-payment {
+    grid-column: 2;
+    grid-row: 1;
+    align-items: flex-end;
+  }
+  .order-table.with-payment .order-row-main .stage-label {
+    display: none;
+  }
+}

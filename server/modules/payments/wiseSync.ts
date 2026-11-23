@@ -4,6 +4,7 @@ import { ENV } from "../../_core/env";
 import { getDb, getOrderRequestByReference } from "../../db";
 import { notifyOrderPaid } from "../notifications/orderNotifications";
 import { notifyOwnerWiseReview } from "../notifications/ownerEmails";
+import { paidFields } from "../orders/orderPayments";
 import { fetchWiseCredits, isWiseConfigured, type WiseCredit } from "./wise";
 import { decideWiseMatch, findWiseOrderCode, readWiseOrderAmount, WISE_REFERENCE_PREFIX, type WiseOrder } from "./wiseMatching";
 
@@ -47,8 +48,7 @@ async function markOrderPaid(orderReference: string, payment: Pick<WisePayment, 
   const updated = await db
     .update(orderRequests)
     .set({
-      status: "contacted",
-      contactedAt: new Date(),
+      ...paidFields(),
       notes: sql`coalesce(${orderRequests.notes} || E'\n', '') || ${line}`,
     })
     .where(and(eq(orderRequests.reference, orderReference), eq(orderRequests.status, "new")))

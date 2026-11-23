@@ -25,13 +25,12 @@ const adminContext = {
   },
 } as any;
 describe("admin order procedures", () => {
-  it("lists the requested status and product filters with the selected date window", async () => {
+  it("lists the requested view and product filters with the selected date window", async () => {
     const page = { orders: [{ id: 1, reference: "TR-ONE" }], total: 1, page: 1, pageSize: 10, totalPages: 1 };
     mocks.listOrderRequests.mockResolvedValue(page);
     const input = {
-      status: "new" as const,
+      view: "to_ship" as const,
       productId: "junction-ls",
-      overdueOnly: true,
       startDate: "2026-08-20",
       endDate: "2026-08-26",
       page: 1,
@@ -59,15 +58,13 @@ describe("admin order procedures", () => {
         .list({ startDate: "2026-08-20", endDate: "2026-08-26", page: 1, pageSize: 10 })
     ).rejects.toMatchObject({ code: "INTERNAL_SERVER_ERROR" });
   });
-  it("rejects an overdue follow-up view paired with a contacted status", async () => {
+  it("rejects an end date before the start date", async () => {
     await expect(
       adminOrderRouter
         .createCaller(adminContext)
         .list({
-          status: "contacted",
-          overdueOnly: true,
-          startDate: "2026-08-20",
-          endDate: "2026-08-26",
+          startDate: "2026-08-26",
+          endDate: "2026-08-20",
           page: 1,
           pageSize: 10,
         })

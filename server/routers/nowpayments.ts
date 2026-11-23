@@ -69,6 +69,6 @@ export const nowpaymentsRouter = router({
     const reference = input.reference.toUpperCase();
     const order = reference.startsWith("TR-CRYPTO-") ? await getOrderRequestByReference(reference) : null;
     if (!order) throw new TRPCError({ code: "NOT_FOUND", message: "Crypto order not found." });
-    return { reference, isPaid: order.status !== "new" };
+    return { reference, isPaid: order.paymentStatus === "paid" };
   }),
 });

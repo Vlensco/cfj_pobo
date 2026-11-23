@@ -2,11 +2,12 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { exportOrderRequests, listOrderRequests, updateOrderRequestStatus, type UpdateOrderRequestInput } from "../db";
 import { orderRequestStatuses } from "../modules/orders/adminOrders";
+import { cancelOrder, markOrderPaidByAdmin, OrderPaymentError } from "../modules/orders/orderPayments";
+import { orderViews } from "../../shared/orderPayments";
 import { getStoreProduct } from "../modules/catalog/products";
 import { adminProcedure, router } from "../_core/trpc";
 
 type DateRange = { startDate: string; endDate: string };
-type FollowUpScope = { overdueOnly?: boolean; status?: string };
 
 const statusSchema = z.enum(orderRequestStatuses);
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -27,27 +28,23 @@ const trackingUrlSchema = z
   .nullable();
 
 const isValidDateRange = (input: DateRange) => input.startDate <= input.endDate;
-const isValidFollowUpScope = (input: FollowUpScope) => !input.overdueOnly || !input.status || input.status === "new";
 const DATE_RANGE_ERROR = { message: "The end date must be on or after the start date." };
-const FOLLOW_UP_ERROR = { message: "Needs follow-up can only be combined with New requests." };
 
 const browseBaseSchema = z.object({
-  status: statusSchema.optional(),
+  view: z.enum(orderViews).default("all"),
   search: z.string().trim().max(100).optional(),
   productId: productSchema,
-  overdueOnly: z.boolean().default(false),
   startDate: dateSchema,
   endDate: dateSchema,
   page: z.number().int().min(1).default(1),
   pageSize: z.number().int().min(5).max(50).default(10),
 });
 
-const browseInput = browseBaseSchema.refine(isValidDateRange, DATE_RANGE_ERROR).refine(isValidFollowUpScope, FOLLOW_UP_ERROR);
+const browseInput = browseBaseSchema.refine(isValidDateRange, DATE_RANGE_ERROR);
 
 const exportInput = browseBaseSchema
   .omit({ page: true, pageSize: true })
-  .refine(isValidDateRange, DATE_RANGE_ERROR)
-  .refine(isValidFollowUpScope, FOLLOW_UP_ERROR);
+  .refine(isValidDateRange, DATE_RANGE_ERROR);
 
 const shippingFields = {
   fulfillmentStage: z.string().trim().max(32).optional(),
@@ -63,15 +60,21 @@ const emptyOrderPage = (page: number, pageSize: number) => ({
   pageSize,
   totalPages: 1,
   summary: {
-    new: { count: 0, amount: 0, change: 0 },
-    contacted: { count: 0, amount: 0, change: 0 },
-    closed: { count: 0, amount: 0, change: 0 },
+    pending: { count: 0, amount: 0, change: 0 },
+    paid: { count: 0, amount: 0, change: 0 },
+    to_ship: { count: 0, amount: 0, change: 0 },
+    lost: { count: 0, amount: 0, change: 0 },
     comparisonLabel: "previous period",
   },
   trend: [],
   overdueCount: 0,
   topProducts: [],
 });
+
+const asBadRequest = (error: unknown): never => {
+  if (error instanceof OrderPaymentError) throw new TRPCError({ code: "BAD_REQUEST", message: error.message });
+  throw error;
+};
 
 async function applyOrderUpdate({ id, ...fields }: { id: number } & UpdateOrderRequestInput) {
   const updated = await updateOrderRequestStatus(id, fields);
@@ -107,6 +110,15 @@ export const adminOrderRouter = router({
   updateStatus: adminProcedure
     .input(z.object({ id: z.number().int().positive(), status: statusSchema, ...shippingFields }))
     .mutation(({ input }) => applyOrderUpdate(input)),
+
+  /** Confirms a payment received outside the automatic checks; the customer is emailed. */
+  markPaid: adminProcedure
+    .input(z.object({ id: z.number().int().positive() }))
+    .mutation(({ input }) => markOrderPaidByAdmin(input.id).catch(asBadRequest)),
+
+  cancel: adminProcedure
+    .input(z.object({ id: z.number().int().positive() }))
+    .mutation(({ input }) => cancelOrder(input.id).catch(asBadRequest)),
 
   updateShipping: adminProcedure
     .input(z.object({ id: z.number().int().positive(), status: statusSchema.optional(), ...shippingFields }))

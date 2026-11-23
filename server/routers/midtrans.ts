@@ -70,7 +70,7 @@ export const midtransRouter = router({
     const order = reference.startsWith(MIDTRANS_REFERENCE_PREFIX) ? await getOrderRequestByReference(reference) : null;
     if (!order) throw new TRPCError({ code: "NOT_FOUND", message: "Midtrans order not found." });
 
-    if (order.status !== "new") return { reference, amount: order.subtotal, isPaid: true };
+    if (order.paymentStatus === "paid") return { reference, amount: order.subtotal, isPaid: true };
 
     try {
       const status = await getTransactionStatus(reference);

@@ -3,12 +3,15 @@ import type { TranslationTable } from "../types";
 /** Header, footer, account menu, sign-in modal, region picker, pagination, and the 404 page. */
 export const shell: TranslationTable = {
   // Navigation & header
+  "Chat with us": ["Chat kami", "联系我们"],
+  "Chat with us on WhatsApp": ["Chat kami di WhatsApp", "通过 WhatsApp 联系我们"],
+  "Hi CFJ, I have a question about a jersey.": ["Halo CFJ, saya mau tanya soal jersey.", "你好 CFJ，我想咨询一件球衣。"],
   Home: ["Beranda", "首页"],
   Shop: ["Toko", "商店"],
   Campaign: ["Kampanye", "企划"],
   Journal: ["Jurnal", "日志"],
   Orders: ["Pesanan", "订单"],
-  "Complimentary shipping on orders over Rp2.5m": ["Gratis ongkir untuk pesanan di atas Rp2,5 juta", "订单满 Rp2.5m 免运费"],
+  "Complimentary shipping on orders over {amount}": ["Gratis ongkir untuk pesanan di atas {amount}", "订单满 {amount} 免运费"],
   "Original design, small-batch production": ["Desain orisinal, produksi terbatas", "原创设计，小批量生产"],
   "Toggle navigation": ["Buka/tutup navigasi", "切换导航"],
   "Main navigation": ["Navigasi utama", "主导航"],

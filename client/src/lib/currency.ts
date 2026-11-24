@@ -1,4 +1,4 @@
-import { BASE_CURRENCY, DEFAULT_REGION, findRegion, type StoreRegion } from "@shared/regions";
+import { BASE_CURRENCY, DEFAULT_REGION, STORE_REGIONS, findRegion, regionForCountry, type StoreRegion } from "@shared/regions";
 import { useCallback, useSyncExternalStore } from "react";
 
 /**
@@ -39,6 +39,14 @@ const TIME_ZONE_COUNTRIES: Record<string, string> = {
   "Europe/Rome": "IT",
   "Europe/Amsterdam": "NL",
   "Europe/Zurich": "CH",
+  "Europe/Dublin": "IE",
+  "Europe/Brussels": "BE",
+  "Europe/Lisbon": "PT",
+  "Europe/Vienna": "AT",
+  "Europe/Helsinki": "FI",
+  "Europe/Athens": "GR",
+  "Europe/Luxembourg": "LU",
+  "Pacific/Auckland": "NZ",
 };
 const TIME_ZONE_PREFIX_COUNTRIES: Array<[prefix: string, country: string]> = [
   ["Australia/", "AU"],
@@ -107,10 +115,13 @@ export function selectRegion(region: StoreRegion) {
   }
 }
 
-/** Applies a detected country unless the visitor already chose a region. Unsupported countries keep the default. */
+/**
+ * Applies a detected country unless the visitor already chose a region. Countries without a region of
+ * their own see US dollars; only Indonesia (or an unknown country) stays in rupiah.
+ */
 export function applyDetectedCountry(countryCode: string | null | undefined) {
   if (state.isManual) return;
-  const region = findRegion(countryCode);
+  const region = regionForCountry(countryCode);
   if (region && region.code !== state.region.code) setState({ region });
 }
 
@@ -127,6 +138,18 @@ export function formatInRegion(amountIdr: number, region: StoreRegion, unitsPerI
     currency: region.currency,
     maximumFractionDigits: ZERO_DECIMAL_CURRENCIES.has(region.currency) ? 0 : 2,
   }).format(amountIdr * rate);
+}
+
+/** Formats an IDR amount in any currency (e.g. the one a Wise transfer is made in), as an estimate. */
+export function formatInCurrency(amountIdr: number, currency: string, unitsPerIdr: Record<string, number> = {}) {
+  const region = STORE_REGIONS.find(candidate => candidate.currency === currency);
+  if (!region && !unitsPerIdr[currency]) return formatInRegion(amountIdr, DEFAULT_REGION);
+  return formatInRegion(amountIdr, region ?? { ...DEFAULT_REGION, currency, fallbackIdrPerUnit: 1 / unitsPerIdr[currency] }, unitsPerIdr);
+}
+
+export function useFormatInCurrency() {
+  const { unitsPerIdr } = useSyncExternalStore(subscribe, getState, getState);
+  return useCallback((amountIdr: number, currency: string) => formatInCurrency(amountIdr, currency, unitsPerIdr), [unitsPerIdr]);
 }
 
 export function useRegion() {

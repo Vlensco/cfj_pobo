@@ -1,6 +1,7 @@
 import { useT } from "@/i18n";
 import { FadeIn } from "@/components/MotionReveal";
 import { useFormatPrice } from "@/lib/currency";
+import { shopWhatsappLink } from "@shared/contact";
 import {
   Boxes,
   CheckCircle2,
@@ -39,9 +40,6 @@ const STATUS_DESCRIPTIONS: Record<number, string> = {
   4: "Your package has been dispatched with {courier}. Waybill No: {waybill}.",
   5: "Your package has been delivered by {courier}. Waybill: {waybill}.",
 };
-
-/** WhatsApp number of the store concierge, in international format without "+". */
-const CONCIERGE_WHATSAPP = "6281234567890";
 
 /** Exposes the API-provided status colour to the stylesheet. */
 export const statusColorStyle = (color: string) => ({ "--status-color": color }) as CSSProperties;
@@ -183,7 +181,7 @@ export function OrderTrackingDetail({ order, onBack, onCopy }: Props) {
             {t("← Back to All Orders")}
           </button>
           <a
-            href={`https://wa.me/${CONCIERGE_WHATSAPP}?text=${encodeURIComponent(conciergeMessage)}`}
+            href={shopWhatsappLink(conciergeMessage)}
             target="_blank"
             rel="noopener noreferrer"
             className="primary-button ot-btn"

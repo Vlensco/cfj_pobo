@@ -22,3 +22,19 @@ describe("display currency", () => {
     expect(formatInRegion(1100000, japan, { JPY: 1 / 110 })).toBe("¥10,000");
   });
 });
+
+describe("display currency for visitors abroad", () => {
+  it("shows US dollars, not rupiah, for countries without their own region", async () => {
+    const { regionForCountry } = await import("@shared/regions");
+    expect(regionForCountry("ID")?.currency).toBe("IDR");
+    expect(regionForCountry("GB")?.currency).toBe("GBP");
+    expect(regionForCountry("IE")?.currency).toBe("EUR");
+    expect(regionForCountry("BR")?.currency).toBe("USD");
+    expect(regionForCountry(null)).toBeUndefined();
+  });
+
+  it("formats an estimate in a Wise transfer currency", async () => {
+    const { formatInCurrency } = await import("./currency");
+    expect(formatInCurrency(1_000_000, "GBP", { GBP: 0.00004 })).toBe("£40.00");
+  });
+});

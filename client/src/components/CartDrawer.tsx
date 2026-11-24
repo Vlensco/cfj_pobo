@@ -1,6 +1,6 @@
 import { useT } from "@/i18n";
 import { CartItem, useCart } from "@/contexts/CartContext";
-import { formatInRegion, useFormatPrice, useRegion } from "@/lib/currency";
+import { formatInRegion, useFormatInCurrency, useFormatPrice, useRegion } from "@/lib/currency";
 import { toOrderItems } from "@/lib/orderItems";
 import { saveCustomerOrder } from "@/lib/orderStorage";
 import { trpc } from "@/lib/trpc";
@@ -122,6 +122,7 @@ function CartLine({ item, disabled, problem }: { item: CartItem; disabled: boole
 export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
   const t = useT();
   const formatPrice = useFormatPrice();
+  const formatInCurrency = useFormatInCurrency();
   const { region, isBaseCurrency } = useRegion();
   const { items, itemCount, subtotal, orderNotes, setOrderNotes, clearCart } = useCart();
   const [stage, setStage] = useState<DrawerStage>("bag");
@@ -606,10 +607,9 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
                 </div>
                 {!isBaseCurrency && (
                   <p className="currency-note">
-                    {t(
-                      "Prices in {currency} are estimates. Orders are charged in Indonesian rupiah ({amount}), converted by your payment provider.",
-                      { currency: region.currency, amount: formatInRegion(subtotal, DEFAULT_REGION) }
-                    )}
+                    {t("Prices in {currency} are estimates. You see the exact amount to pay before you confirm.", {
+                      currency: region.currency,
+                    })}
                   </p>
                 )}
                 {hasCartProblems && (
@@ -717,7 +717,8 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
                         </>
                       ) : (
                         <>
-                          <Landmark size={16} /> {t("Pay with Wise (bank transfer) ·")} {formatPrice(subtotal)}
+                          <Landmark size={16} /> {t("Pay with Wise (bank transfer) ·")} ≈{" "}
+                          {wiseCurrency ? formatInCurrency(subtotal, wiseCurrency) : formatPrice(subtotal)}
                         </>
                       )}
                     </button>

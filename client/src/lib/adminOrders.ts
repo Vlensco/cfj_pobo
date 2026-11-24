@@ -1,5 +1,5 @@
 import type { OrderRequestStatus } from "@shared/orderRequests";
-import { paymentDueAt, type PaymentStatus } from "@shared/orderPayments";
+import { paymentDueAt, readWiseOrderAmount, type PaymentStatus } from "@shared/orderPayments";
 
 export { parseRequestedPieces, type OrderRequestStatus, type RequestedPiece } from "@shared/orderRequests";
 
@@ -75,4 +75,15 @@ export function whatsappLink(order: Pick<AdminOrder, "phone" | "customerName" | 
   if (digits.length < 8) return null;
   const text = `Halo ${order.customerName}, ini dari CFJ soal pesanan ${order.reference}.`;
   return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
+}
+
+/** What a Wise customer transfers in their own currency, e.g. "£38.12", or null for other orders. */
+export function customerPaysLabel(order: Pick<AdminOrder, "notes">): string | null {
+  const wise = readWiseOrderAmount(order.notes);
+  if (!wise) return null;
+  try {
+    return new Intl.NumberFormat("en-GB", { style: "currency", currency: wise.currency }).format(wise.amount);
+  } catch {
+    return `${wise.amount.toFixed(2)} ${wise.currency}`;
+  }
 }

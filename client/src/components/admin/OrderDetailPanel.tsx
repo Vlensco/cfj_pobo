@@ -1,6 +1,7 @@
 import { CustomizationBadges } from "@/components/orders/CustomizationBadges";
 import {
   AdminOrder,
+  customerPaysLabel,
   parseRequestedPieces,
   paymentStatusOf,
   realEmail,
@@ -39,6 +40,7 @@ export function OrderDetailPanel({ order, isSaving, readOnly, onClose, onSave, o
   }
 
   const payment = paymentStatusOf(order);
+  const customerPays = customerPaysLabel(order);
   const isUnpaid = payment === "pending" || payment === "expired";
   const whatsapp = whatsappLink(order);
   const email = realEmail(order.email);
@@ -143,6 +145,12 @@ export function OrderDetailPanel({ order, isSaving, readOnly, onClose, onSave, o
           <span>Total</span>
           <strong>{formatPrice(order.subtotal)}</strong>
         </div>
+        {customerPays && (
+          <div className="detail-total detail-customer-pays">
+            <span>Customer transfers</span>
+            <strong>{customerPays}</strong>
+          </div>
+        )}
       </div>
 
       {order.notes && (

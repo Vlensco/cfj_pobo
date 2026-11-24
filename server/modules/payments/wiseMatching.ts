@@ -1,8 +1,9 @@
+import { readWiseOrderAmount, WISE_AMOUNT_NOTE } from "../../../shared/orderPayments";
 import type { WiseCredit } from "./wise";
 
+export { readWiseOrderAmount, WISE_AMOUNT_NOTE };
+
 export const WISE_REFERENCE_PREFIX = "TR-WS-";
-/** Written into Wise order notes at checkout: "Wise transfer amount: 35.37 USD". */
-export const WISE_AMOUNT_NOTE = /^Wise transfer amount: ([\d.]+) ([A-Z]{3})$/m;
 /** How long an unpaid Wise order can still be matched by its amount alone. */
 const AMOUNT_MATCH_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -40,11 +41,6 @@ export function findWiseOrderCode(...texts: Array<string | null | undefined>): s
   return null;
 }
 
-/** Reads the amount and currency the customer was asked to transfer from the order notes. */
-export function readWiseOrderAmount(notes: string | null | undefined): { amount: number; currency: string } | null {
-  const match = notes?.match(WISE_AMOUNT_NOTE);
-  return match ? { amount: Number(match[1]), currency: match[2] } : null;
-}
 
 /**
  * Decides what an incoming Wise payment belongs to. The order code is the key; the exact amount is

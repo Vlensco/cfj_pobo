@@ -466,3 +466,18 @@
     display: none;
   }
 }
+
+/* The amount a Wise customer transfers in their own currency, under the rupiah total. */
+.order-amount small {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 500;
+  color: #6b6b6b;
+}
+.detail-customer-pays {
+  border-top: 0;
+  padding-top: 0;
+  font-size: 13px;
+  color: #6b6b6b;
+}

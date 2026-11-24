@@ -67,3 +67,12 @@ export const ORDER_VIEW_LABELS: Record<OrderView, string> = {
   expired: "Expired",
   cancelled: "Cancelled",
 };
+
+/** Written into Wise order notes at checkout: "Wise transfer amount: 35.37 USD". */
+export const WISE_AMOUNT_NOTE = /^Wise transfer amount: ([\d.]+) ([A-Z]{3})$/m;
+
+/** The amount and currency a Wise customer was asked to transfer, read from the order notes. */
+export function readWiseOrderAmount(notes: string | null | undefined): { amount: number; currency: string } | null {
+  const match = notes?.match(WISE_AMOUNT_NOTE);
+  return match ? { amount: Number(match[1]), currency: match[2] } : null;
+}

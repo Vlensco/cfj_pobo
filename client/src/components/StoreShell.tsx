@@ -9,6 +9,12 @@ import { CartDrawer } from "./CartDrawer";
 import { CountryCurrencySelector } from "./CountryCurrencySelector";
 import { CustomerAuthModal } from "./CustomerAuthModal";
 import { ScrollProgressBar } from "./MotionReveal";
+import { WhatsAppButton } from "./WhatsAppButton";
+import { useFormatPrice } from "@/lib/currency";
+
+/** Orders above this amount ship free; shown in the visitor's own currency. */
+const FREE_SHIPPING_THRESHOLD_IDR = 2_500_000;
+import { shopWhatsappLink } from "@shared/contact";
 
 const ORDER_PATHS = ["/track", "/orders", "/my-orders"];
 
@@ -120,6 +126,9 @@ function SiteFooter() {
         <div className="footer-inquiries-col">
           <p className="footer-heading">{t("Inquiries")}</p>
           <a href="mailto:studio@cfjersey.com">studio@cfjersey.com</a>
+          <a href={shopWhatsappLink()} target="_blank" rel="noopener noreferrer">
+            WhatsApp · 0812 6100 3273
+          </a>
           <p className="footer-note">{t("Direct concierge for sizing and international delivery.")}</p>
         </div>
       </div>
@@ -133,6 +142,7 @@ function SiteFooter() {
 
 export function StoreShell({ children }: { children: ReactNode }) {
   const t = useT();
+  const formatPrice = useFormatPrice();
   const [location] = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
@@ -144,7 +154,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
     <div className="store-shell">
       <ScrollProgressBar />
       <div className="announcement">
-        <span>{t("Complimentary shipping on orders over Rp2.5m")}</span>
+        <span>{t("Complimentary shipping on orders over {amount}", { amount: formatPrice(FREE_SHIPPING_THRESHOLD_IDR) })}</span>
         <span className="announcement-dot" />
         <span>{t("Original design, small-batch production")}</span>
       </div>
@@ -206,6 +216,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
       <SiteFooter />
       <CartDrawer open={cartOpen} onClose={() => setCartOpen(false)} />
       <CustomerAuthModal open={authModalOpen} onClose={() => setAuthModalOpen(false)} />
+      <WhatsAppButton />
     </div>
   );
 }

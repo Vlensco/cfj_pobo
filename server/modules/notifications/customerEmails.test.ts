@@ -52,6 +52,11 @@ describe("customer emails", () => {
     expect(lastMail().text).toContain("Amount to transfer: 35.37 USD");
     expect(lastMail().text).toContain("Payment reference: TR-WS-ABCD1234");
     expect(lastMail().text).toContain("Account number: 364635659731792");
+    // Prices are in the customer's transfer currency, not rupiah: 320,000 of 640,000 is half of 35.37 USD.
+    expect(lastMail().text).toContain("Total: US$35.37");
+    expect(lastMail().text).toContain("· US$17.69");
+    expect(lastMail().text).not.toContain("Rp");
+    expect(lastMail().text).toContain("https://wa.me/6281261003273");
   });
 
   it("never mails the placeholder address stored when a checkout had no email", async () => {

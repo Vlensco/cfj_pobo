@@ -14,6 +14,7 @@ import { downloadOrderCsv, downloadOrderReport } from "@/lib/adminExport";
 import { DATE_PRESETS, useAdminDateRange } from "@/lib/adminDateRange";
 import {
   AdminOrder,
+  customerPaysLabel,
   paymentStatusOf,
   resolveFulfillmentStage,
   STAGE_SHORT_LABELS,
@@ -384,7 +385,10 @@ export default function AdminOrders() {
                     <span className={`stage-label ${payment === "paid" ? stage : "inactive"}`}>
                       {payment === "paid" ? STAGE_SHORT_LABELS[stage] : "—"}
                     </span>
-                    <strong className="order-amount">{formatPrice(order.subtotal)}</strong>
+                    <strong className="order-amount">
+                      {formatPrice(order.subtotal)}
+                      {customerPaysLabel(order) && <small title="Customer transfers">{customerPaysLabel(order)}</small>}
+                    </strong>
                     <time>
                       {formatOrderDate(order.createdAt)}
                       <small>{formatOrderTime(order.createdAt)}</small>

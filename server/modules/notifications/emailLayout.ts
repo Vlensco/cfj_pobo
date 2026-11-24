@@ -19,6 +19,18 @@ const PAPER = "#f4f2ee";
 
 export const formatIdr = (amount: number) => `Rp${Math.round(amount).toLocaleString("id-ID")}`;
 
+/** Formats an amount in a foreign currency, e.g. "£38.12" or "€44.10". */
+export function formatMoney(amount: number, currency: string): string {
+  try {
+    return new Intl.NumberFormat("en-GB", { style: "currency", currency, minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount);
+  } catch {
+    return `${amount.toFixed(2)} ${currency}`;
+  }
+}
+
+/** Turns IDR amounts into display strings: rupiah by default, or a customer's own currency. */
+export type MoneyFormat = (amountIdr: number) => string;
+
 export function escapeHtml(value: unknown): string {
   return String(value ?? "")
     .replace(/&/g, "&amp;")
@@ -67,14 +79,15 @@ export async function withProductImages(lines: OrderRequestLine[]): Promise<Emai
 
 export const variantLabel = (line: OrderRequestLine) => (line.size === NO_SIZE ? line.color : `${line.color} · Size ${line.size}`);
 
-export const itemTextLine = (line: OrderRequestLine) =>
-  `- ${line.quantity}× ${describeOrderLine(line)} · ${variantLabel(line)} · ${formatIdr(line.lineTotal)}`;
+export const itemTextLine = (line: OrderRequestLine, format: MoneyFormat = formatIdr) =>
+  `- ${line.quantity}× ${describeOrderLine(line)} · ${variantLabel(line)} · ${format(line.lineTotal)}`;
 
 // -------------------------------------------------------------
 // Building blocks
 // -------------------------------------------------------------
 
-export function itemsTable(items: EmailItem[], total: number, totalLabel = "Total"): string {
+/** Product rows with photos and a total. `total` is shown as given when it is a string (an exact foreign amount). */
+export function itemsTable(items: EmailItem[], total: number | string, totalLabel = "Total", format: MoneyFormat = formatIdr): string {
   const rows = items
     .map(item => {
       const photo = item.imageUrl
@@ -96,7 +109,7 @@ export function itemsTable(items: EmailItem[], total: number, totalLabel = "Tota
             <span style="color:${MUTED};font-size:13px;">${escapeHtml(variantLabel(item))} · Qty ${item.quantity}</span>
             ${extras.map(extra => `<br><span style="color:${MUTED};font-size:12px;">${escapeHtml(extra)}</span>`).join("")}
           </td>
-          <td valign="top" align="right" style="padding:14px 0;border-bottom:1px solid ${LINE};font-size:14px;color:${INK};white-space:nowrap;">${formatIdr(item.lineTotal)}</td>
+          <td valign="top" align="right" style="padding:14px 0;border-bottom:1px solid ${LINE};font-size:14px;color:${INK};white-space:nowrap;">${escapeHtml(format(item.lineTotal))}</td>
         </tr>`;
     })
     .join("");
@@ -105,7 +118,7 @@ export function itemsTable(items: EmailItem[], total: number, totalLabel = "Tota
       ${rows}
       <tr>
         <td colspan="2" style="padding:14px 0 0;font-size:14px;color:${MUTED};">${escapeHtml(totalLabel)}</td>
-        <td align="right" style="padding:14px 0 0;font-size:17px;font-weight:700;color:${INK};white-space:nowrap;">${formatIdr(total)}</td>
+        <td align="right" style="padding:14px 0 0;font-size:17px;font-weight:700;color:${INK};white-space:nowrap;">${escapeHtml(typeof total === "string" ? total : format(total))}</td>
       </tr>
     </table>`;
 }

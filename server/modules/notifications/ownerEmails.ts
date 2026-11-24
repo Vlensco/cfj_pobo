@@ -130,7 +130,7 @@ async function sendOrderEmail(order: OwnerOrder, kind: "paid" | "request", payme
     ...customerText(order),
     "",
     "Items:",
-    ...order.lines.map(itemTextLine),
+    ...order.lines.map(line => itemTextLine(line)),
     "",
     `Total: ${formatIdr(order.subtotal)}`,
     "",

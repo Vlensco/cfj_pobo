@@ -32,9 +32,9 @@ export const checkout: TranslationTable = {
     "在此填写备注...（如：欧冠字体、臂章贴右袖、周五前发货）",
   ],
   Subtotal: ["Subtotal", "小计"],
-  "Prices in {currency} are estimates. Orders are charged in Indonesian rupiah ({amount}), converted by your payment provider.": [
-    "Harga dalam {currency} hanya perkiraan. Pesanan ditagih dalam rupiah ({amount}) dan dikonversi oleh penyedia pembayaranmu.",
-    "{currency} 价格仅供参考。订单以印尼盾（{amount}）结算，由您的支付机构换汇。",
+  "Prices in {currency} are estimates. You see the exact amount to pay before you confirm.": [
+    "Harga dalam {currency} hanya perkiraan. Jumlah pasti yang harus dibayar ditampilkan sebelum kamu konfirmasi.",
+    "{currency} 价格仅供参考。确认付款前会显示确切金额。",
   ],
   "Generating Crypto Invoice...": ["Membuat invoice kripto...", "正在生成加密货币账单..."],
   "Pay with Crypto (USDT / BTC)": ["Bayar dengan Kripto (USDT / BTC)", "加密货币支付（USDT / BTC）"],

@@ -174,7 +174,8 @@ img {
 .hero > img {
   height: 100%;
   object-fit: cover;
-  object-position: center;
+  /* Keep the model's head in frame; the crop happens at the bottom. */
+  object-position: center top;
 }
 .hero-overlay {
   z-index: 1;
@@ -1102,7 +1103,8 @@ img {
     height: calc(100vh - 105px);
   }
   .hero > img {
-    object-position: 60% center;
+    /* Phones: keep the jersey back (FRANSCO 7) in view. */
+    object-position: 80% top;
   }
   .hero-overlay {
     padding: 30px 22px 66px;

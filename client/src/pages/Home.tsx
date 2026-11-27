@@ -40,7 +40,7 @@ export default function Home() {
       <main>
         <section className="hero">
           <img
-            src="/manus-storage/terrace-hero-campaign_f4438644.jpg"
+            src="/cfj-hero-fransco.jpg"
             alt={t("CFJ campaign featuring original football-culture apparel by cfjersey")}
           />
           <div className="hero-overlay">

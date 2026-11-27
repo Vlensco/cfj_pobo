@@ -1,5 +1,6 @@
 import { Product } from "@/data/catalog";
 import { ItemCustomization } from "@shared/customization";
+import { NAMESET_ADDON_IDR, orderTotals, PATCH_ADDON_IDR, productPriceIdr, unitPriceIdr, type OrderTotals } from "@shared/pricing";
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
 export type CartItem = {
@@ -15,7 +16,10 @@ export type CartItem = {
 type CartContextValue = {
   items: CartItem[];
   itemCount: number;
+  /** Amount to pay, after the volume discount. */
   subtotal: number;
+  /** Items total, pieces counted for the volume discount, and the discount itself. */
+  totals: OrderTotals;
   orderNotes: string;
   setOrderNotes: (notes: string) => void;
   addItem: (product: Product, color: string, size: string, customization?: ItemCustomization) => void;
@@ -29,6 +33,8 @@ type CartContextValue = {
 const CartContext = createContext<CartContextValue | undefined>(undefined);
 const STORAGE_KEY = "terrace-cart-v1";
 const NOTES_STORAGE_KEY = "terrace-order-notes-v1";
+/** Most of one piece in a single bag line (the server accepts the same). */
+export const MAX_LINE_QUANTITY = 200;
 /** A bag left untouched this long is dropped, so stale prices and sold-out pieces do not linger. */
 export const BAG_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -44,9 +50,25 @@ export function readStoredBag(raw: string | null, now = Date.now()): CartItem[] 
 }
 
 function calculateItemUnitPrice(product: Product, customization?: ItemCustomization): number {
-  const namesetExtra = customization?.nameset ? Number(customization.nameset.price || 0) : 0;
-  const patchExtra = customization?.patch ? Number(customization.patch.price || 0) : 0;
-  return product.price + namesetExtra + patchExtra;
+  return unitPriceIdr({ name: product.name, tags: product.tags }, customization);
+}
+
+/** A saved bag line priced with today's price list (bags saved before a price change keep old numbers). */
+export function repriceCartItem(item: CartItem): CartItem {
+  const { customization } = item;
+  const product = { ...item.product, price: productPriceIdr({ name: item.product.name, tags: item.product.tags }) };
+  const repriced = customization && {
+    ...customization,
+    ...(customization.nameset ? { nameset: { ...customization.nameset, price: NAMESET_ADDON_IDR } } : {}),
+    ...(customization.patch ? { patch: { ...customization.patch, price: PATCH_ADDON_IDR } } : {}),
+  };
+  return {
+    ...item,
+    product,
+    customization: repriced,
+    quantity: Math.min(item.quantity, MAX_LINE_QUANTITY),
+    unitPrice: calculateItemUnitPrice(product, repriced),
+  };
 }
 
 export function CartProvider({ children }: { children: ReactNode }) {
@@ -57,13 +79,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     try {
       const storedItems = readStoredBag(localStorage.getItem(STORAGE_KEY));
-      // Ensure unitPrice is always present
-      setItems(
-        storedItems.map(item => ({
-          ...item,
-          unitPrice: item.unitPrice || calculateItemUnitPrice(item.product, item.customization),
-        }))
-      );
+      setItems(storedItems.map(repriceCartItem));
 
       // Notes belong to the bag: an expired bag takes its notes with it.
       const storedNotes = localStorage.getItem(NOTES_STORAGE_KEY);
@@ -110,7 +126,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       setItems(current => {
         const existing = current.find(item => item.key === key);
         return existing
-          ? current.map(item => (item.key === key ? { ...item, quantity: Math.min(item.quantity + 1, 8) } : item))
+          ? current.map(item => (item.key === key ? { ...item, quantity: Math.min(item.quantity + 1, MAX_LINE_QUANTITY) } : item))
           : [...current, { key, product, color, size, quantity: 1, customization, unitPrice }];
       });
     },
@@ -121,7 +137,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setItems(current =>
       quantity <= 0
         ? current.filter(item => item.key !== key)
-        : current.map(item => (item.key === key ? { ...item, quantity: Math.min(quantity, 8) } : item))
+        : current.map(item => (item.key === key ? { ...item, quantity: Math.min(quantity, MAX_LINE_QUANTITY) } : item))
     );
   }, []);
 
@@ -139,16 +155,25 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [setOrderNotes]);
 
   const itemCount = useMemo(() => items.reduce((total, item) => total + item.quantity, 0), [items]);
-  const subtotal = useMemo(
-    () => items.reduce((total, item) => total + (item.unitPrice || item.product.price) * item.quantity, 0),
+  const totals = useMemo(
+    () =>
+      orderTotals(
+        items.map(item => ({
+          quantity: item.quantity,
+          customization: item.customization,
+          lineTotal: (item.unitPrice || item.product.price) * item.quantity,
+        }))
+      ),
     [items]
   );
+  const subtotal = totals.total;
 
   const value = useMemo<CartContextValue>(
     () => ({
       items,
       itemCount,
       subtotal,
+      totals,
       orderNotes,
       setOrderNotes,
       addItem,
@@ -157,7 +182,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       clearCart,
       resetBag,
     }),
-    [items, itemCount, subtotal, orderNotes, setOrderNotes, addItem, updateQuantity, removeItem, clearCart, resetBag]
+    [items, itemCount, subtotal, totals, orderNotes, setOrderNotes, addItem, updateQuantity, removeItem, clearCart, resetBag]
   );
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;

@@ -2,7 +2,7 @@ import crypto from "crypto";
 import axios from "axios";
 import { ENV } from "../../_core/env";
 import { safeEqual } from "../../_core/security";
-import { convertIdrToUsd } from "./exchangeRate";
+import { idrToUsd } from "../../../shared/pricing";
 
 const apiKey = process.env.NOWPAYMENTS_API_KEY ?? "";
 const isSandbox = process.env.NOWPAYMENTS_ENV !== "production";
@@ -42,8 +42,8 @@ export async function createCryptoInvoice({
   if (!apiKey) throw new Error("Crypto payments are not configured.");
 
   try {
-    // NOWPayments requires a global fiat base currency (USD) to estimate BTC/USDT prices
-    const usdAmount = await convertIdrToUsd(amount);
+    // NOWPayments prices the invoice in USD; the shop price list is in dollars too.
+    const usdAmount = idrToUsd(amount); // Prices are set in dollars at the fixed shop rate.
 
     const response = await axios.post<CryptoInvoice>(
       `${BASE_URL}/invoice`,

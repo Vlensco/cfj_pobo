@@ -3,7 +3,8 @@ import { notifyOrderPlaced } from "../notifications/orderNotifications";
 import { desc, eq, or } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { orderRequests, orders } from "../../../drizzle/schema";
-import { ItemCustomization, parseProductCustomizationMeta } from "../../../shared/customization";
+import { ItemCustomization } from "../../../shared/customization";
+import { NAMESET_ADDON_IDR, orderTotals, PATCH_ADDON_IDR } from "../../../shared/pricing";
 import { findCatalogAddOn } from "../catalog/csvCatalog";
 import { getDb, getOrderRequestByReference } from "../../db";
 import { RequestedPiece } from "./adminOrders";
@@ -50,28 +51,24 @@ const pendingOrderRequests: TrackableOrder[] = [];
 // Pricing
 // -------------------------------------------------------------
 
-function priceCustomization(
-  input: OrderRequestLineInput["customization"],
-  productTags: string | null | undefined
-): ItemCustomization | null {
+function priceCustomization(input: OrderRequestLineInput["customization"]): ItemCustomization | null {
   if (!input) return null;
   const customization: ItemCustomization = {};
 
   if (input.nameset?.mode === "ready") {
     const nameset = findCatalogAddOn(input.nameset.sku ?? "", "nameset");
     if (!nameset) throw new Error("A selected ready-made nameset is no longer available.");
-    customization.nameset = { mode: "ready", name: nameset.name, number: "", price: nameset.price, sku: nameset.sku };
+    customization.nameset = { mode: "ready", name: nameset.name, number: "", price: NAMESET_ADDON_IDR, sku: nameset.sku };
   } else if (input.nameset) {
     const { name, number, fontReference } = input.nameset;
     if (!fontReference?.id) throw new Error("Please upload a font style reference for your custom nameset.");
-    const { namesetPrice } = parseProductCustomizationMeta(productTags);
-    customization.nameset = { mode: "custom", name, number, price: namesetPrice, fontReference };
+    customization.nameset = { mode: "custom", name, number, price: NAMESET_ADDON_IDR, fontReference };
   }
 
   if (input.patch) {
     const patch = findCatalogAddOn(input.patch.sku, "patch");
     if (!patch) throw new Error("A selected sleeve patch is no longer available.");
-    customization.patch = { name: patch.name, sku: patch.sku, price: patch.price };
+    customization.patch = { name: patch.name, sku: patch.sku, price: PATCH_ADDON_IDR };
   }
 
   if (input.itemNote?.trim()) customization.itemNote = input.itemNote.trim();
@@ -88,7 +85,7 @@ export function buildOrderRequestLines(items: OrderRequestLineInput[]): OrderReq
     const size = normalizeSize(product, item.size);
     if (!size) throw new Error(`${product.name} is not available in size ${item.size}. Choose a size from S to 4XL.`);
 
-    const customization = priceCustomization(item.customization, product.tags);
+    const customization = priceCustomization(item.customization);
     const unitAmount = product.amount + (customization?.nameset?.price ?? 0) + (customization?.patch?.price ?? 0);
 
     return {
@@ -104,8 +101,9 @@ export function buildOrderRequestLines(items: OrderRequestLineInput[]): OrderReq
   });
 }
 
-export function sumOrderLines(lines: Pick<OrderRequestLine, "lineTotal">[]): number {
-  return lines.reduce((total, line) => total + line.lineTotal, 0);
+/** The amount to pay for these lines: their total minus the volume discount. */
+export function sumOrderLines(lines: Array<Pick<OrderRequestLine, "lineTotal" | "quantity" | "customization">>): number {
+  return orderTotals(lines).total;
 }
 
 /** Product name including any nameset / patch, for payment line items and receipts. */

@@ -1,5 +1,6 @@
 import { asc, eq } from "drizzle-orm";
 import { productImages } from "../../../drizzle/schema";
+import { orderTotals } from "../../../shared/pricing";
 import { NO_SIZE } from "../../../shared/sizes";
 import { ENV } from "../../_core/env";
 import { getDb } from "../../db";
@@ -86,24 +87,84 @@ export const itemTextLine = (line: OrderRequestLine, format: MoneyFormat = forma
 // Building blocks
 // -------------------------------------------------------------
 
+function itemExtras(item: EmailItem): string[] {
+  return [
+    item.customization?.nameset?.mode === "ready" ? `Nameset: ${item.customization.nameset.name}` : null,
+    item.customization?.nameset && item.customization.nameset.mode !== "ready"
+      ? `Custom nameset: ${item.customization.nameset.name} #${item.customization.nameset.number}`
+      : null,
+    item.customization?.patch ? `Patch: ${item.customization.patch.name}` : null,
+    item.customization?.itemNote ? `Note: ${item.customization.itemNote}` : null,
+  ].filter((extra): extra is string => Boolean(extra));
+}
+
+/** "Items" and "Volume discount" rows, shown only when the order got a volume discount. */
+function discountRows(items: EmailItem[], format: MoneyFormat, colspan: number): string {
+  const totals = orderTotals(items);
+  if (totals.discount <= 0) return "";
+  const row = (label: string, value: string, color: string) => `
+      <tr>
+        <td colspan="${colspan}" style="padding:12px 0 0;font-size:13px;color:${color};">${escapeHtml(label)}</td>
+        <td align="right" style="padding:12px 0 0;font-size:13px;color:${color};white-space:nowrap;">${escapeHtml(value)}</td>
+      </tr>`;
+  return (
+    row("Items", format(totals.itemsTotal), MUTED) +
+    row(`Volume discount ${totals.discountPercent}% (${totals.pieces} pieces)`, `−${format(totals.discount)}`, "#1e7d3c")
+  );
+}
+
+/**
+ * Big product photos, one item per block, for the shop owner: sizes, namesets and patches can be
+ * checked straight from the email. Tapping a photo opens the full-size picture (not the website).
+ */
+export function largeItemsList(items: EmailItem[], total: number, format: MoneyFormat = formatIdr): string {
+  const blocks = items
+    .map(item => {
+      const photo = item.imageUrl
+        ? `<a href="${escapeHtml(item.imageUrl)}" target="_blank" style="text-decoration:none;"><img src="${escapeHtml(item.imageUrl)}" width="546" alt="${escapeHtml(item.name)}" style="display:block;width:100%;max-width:546px;height:auto;border-radius:10px;background:${PAPER};border:1px solid ${LINE};"></a>
+           <p style="margin:6px 0 0;font-size:11px;color:${MUTED};">Tap the photo to open it full size.</p>`
+        : "";
+      const extras = itemExtras(item);
+      return `
+        <tr><td colspan="2" style="padding:18px 0;border-bottom:1px solid ${LINE};">
+          ${photo}
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin-top:12px;">
+            <tr>
+              <td valign="top" style="font-size:16px;line-height:22px;color:${INK};">
+                <strong>${escapeHtml(item.name)}</strong><br>
+                <span style="display:inline-block;margin-top:6px;padding:4px 10px;border-radius:6px;background:${INK};color:#ffffff;font-size:14px;font-weight:700;">${escapeHtml(item.size === NO_SIZE ? "No size" : `Size ${item.size}`)}</span>
+                <span style="display:inline-block;margin-top:6px;padding:4px 10px;border-radius:6px;background:${PAPER};color:${INK};font-size:14px;font-weight:700;">Qty ${item.quantity}</span>
+                <span style="display:inline-block;margin-top:6px;font-size:13px;color:${MUTED};">&nbsp;${escapeHtml(item.color)}</span>
+                ${extras.map(extra => `<br><span style="display:inline-block;margin-top:6px;font-size:14px;color:${INK};">• ${escapeHtml(extra)}</span>`).join("")}
+              </td>
+              <td valign="top" align="right" style="font-size:15px;color:${INK};white-space:nowrap;padding-left:10px;">${escapeHtml(format(item.lineTotal))}</td>
+            </tr>
+          </table>
+        </td></tr>`;
+    })
+    .join("");
+  return `
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:4px 0;">
+      ${blocks}
+      ${discountRows(items, format, 1)}
+      <tr>
+        <td style="padding:14px 0 0;font-size:14px;color:${MUTED};">Total</td>
+        <td align="right" style="padding:14px 0 0;font-size:18px;font-weight:700;color:${INK};white-space:nowrap;">${escapeHtml(format(total))}</td>
+      </tr>
+    </table>`;
+}
+
 /** Product rows with photos and a total. `total` is shown as given when it is a string (an exact foreign amount). */
 export function itemsTable(items: EmailItem[], total: number | string, totalLabel = "Total", format: MoneyFormat = formatIdr): string {
   const rows = items
     .map(item => {
       const photo = item.imageUrl
-        ? `<img src="${escapeHtml(item.imageUrl)}" width="72" height="72" alt="${escapeHtml(item.name)}" style="display:block;width:72px;height:72px;object-fit:cover;border-radius:8px;background:${PAPER};border:1px solid ${LINE};">`
-        : `<div style="width:72px;height:72px;border-radius:8px;background:${PAPER};border:1px solid ${LINE};"></div>`;
-      const extras = [
-        item.customization?.nameset?.mode === "ready" ? `Nameset: ${item.customization.nameset.name}` : null,
-        item.customization?.nameset && item.customization.nameset.mode !== "ready"
-          ? `Custom nameset: ${item.customization.nameset.name} #${item.customization.nameset.number}`
-          : null,
-        item.customization?.patch ? `Patch: ${item.customization.patch.name}` : null,
-        item.customization?.itemNote ? `Note: ${item.customization.itemNote}` : null,
-      ].filter(Boolean);
+        ? `<a href="${escapeHtml(item.imageUrl)}" target="_blank"><img src="${escapeHtml(item.imageUrl)}" width="96" height="96" alt="${escapeHtml(item.name)}" style="display:block;width:96px;height:96px;object-fit:cover;border-radius:8px;background:${PAPER};border:1px solid ${LINE};"></a>`
+        : `<div style="width:96px;height:96px;border-radius:8px;background:${PAPER};border:1px solid ${LINE};"></div>`;
+      const extras = itemExtras(item);
       return `
         <tr>
-          <td width="84" valign="top" style="padding:14px 12px 14px 0;border-bottom:1px solid ${LINE};">${photo}</td>
+          <td width="108" valign="top" style="padding:14px 12px 14px 0;border-bottom:1px solid ${LINE};">${photo}</td>
           <td valign="top" style="padding:14px 8px 14px 0;border-bottom:1px solid ${LINE};font-size:14px;line-height:20px;color:${INK};">
             <strong>${escapeHtml(item.name)}</strong><br>
             <span style="color:${MUTED};font-size:13px;">${escapeHtml(variantLabel(item))} · Qty ${item.quantity}</span>
@@ -116,6 +177,7 @@ export function itemsTable(items: EmailItem[], total: number | string, totalLabe
   return `
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:8px 0 4px;">
       ${rows}
+      ${discountRows(items, format, 2)}
       <tr>
         <td colspan="2" style="padding:14px 0 0;font-size:14px;color:${MUTED};">${escapeHtml(totalLabel)}</td>
         <td align="right" style="padding:14px 0 0;font-size:17px;font-weight:700;color:${INK};white-space:nowrap;">${escapeHtml(typeof total === "string" ? total : format(total))}</td>

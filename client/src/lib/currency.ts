@@ -1,5 +1,9 @@
 import { BASE_CURRENCY, DEFAULT_REGION, STORE_REGIONS, findRegion, regionForCountry, type StoreRegion } from "@shared/regions";
+import { idrToUsd } from "@shared/pricing";
 import { useCallback, useSyncExternalStore } from "react";
+
+/** Approximate IDR per dollar from the region list, for converting before live rates load. */
+const USD_REGION_FALLBACK_IDR = STORE_REGIONS.find(region => region.currency === "USD")?.fallbackIdrPerUnit ?? 16200;
 
 /**
  * Display currency for the storefront.
@@ -132,12 +136,23 @@ export function applyLiveRates(unitsPerIdr: Record<string, number>) {
 /** Formats an IDR amount in the given region's currency. */
 export function formatInRegion(amountIdr: number, region: StoreRegion, unitsPerIdr: Record<string, number> = {}) {
   const isBase = region.currency === BASE_CURRENCY;
-  const rate = isBase ? 1 : (unitsPerIdr[region.currency] ?? 1 / region.fallbackIdrPerUnit);
   return new Intl.NumberFormat(isBase ? "id-ID" : "en-US", {
     style: "currency",
     currency: region.currency,
     maximumFractionDigits: ZERO_DECIMAL_CURRENCIES.has(region.currency) ? 0 : 2,
-  }).format(amountIdr * rate);
+  }).format(isBase ? amountIdr : idrToUsd(amountIdr) * unitsPerUsd(region, unitsPerIdr));
+}
+
+/**
+ * Prices are set in US dollars (shared/pricing.ts), so other currencies are converted from the dollar
+ * price: a $50 shirt shows as exactly $50, and as today's euro value of $50 in Europe.
+ */
+function unitsPerUsd(region: StoreRegion, unitsPerIdr: Record<string, number>): number {
+  if (region.currency === "USD") return 1;
+  const live = unitsPerIdr[region.currency];
+  const liveUsd = unitsPerIdr.USD;
+  if (live && liveUsd) return live / liveUsd;
+  return USD_REGION_FALLBACK_IDR / region.fallbackIdrPerUnit;
 }
 
 /** Formats an IDR amount in any currency (e.g. the one a Wise transfer is made in), as an estimate. */

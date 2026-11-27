@@ -1,6 +1,7 @@
 import fs from "fs";
 import path from "path";
 import Papa from "papaparse";
+import { NAMESET_ADDON_IDR, PATCH_ADDON_IDR, productPriceIdr } from "../../../shared/pricing";
 
 export type CsvProductVariant = {
   productHandle: string;
@@ -180,6 +181,12 @@ function loadCsvCatalog(): CatalogCache {
 
   // Ensure every product has at least one variant and image
   Array.from(productsMap.values()).forEach(p => {
+    // One flat price per kind of product (shirt / patch / nameset), whatever the export said.
+    p.price = productPriceIdr({ name: p.title, tags: p.tags });
+    for (const variant of p.variants) {
+      variant.price = String(p.price);
+      variant.compareAtPrice = null;
+    }
     if (!p.primaryImage && p.images.length > 0) {
       p.primaryImage = p.images[0];
     }
@@ -322,7 +329,8 @@ function loadAddOns() {
       sku: product.primaryVariant?.sku || `${product.handle}-default`,
       handle: product.handle,
       name: product.title,
-      price: product.price,
+      // The price added to a shirt: +$10 for a nameset, +$20 for a patch.
+      price: kind === "nameset" ? NAMESET_ADDON_IDR : PATCH_ADDON_IDR,
       image: product.primaryImage?.src || null,
     });
   }

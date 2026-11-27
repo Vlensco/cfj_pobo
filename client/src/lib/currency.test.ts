@@ -7,19 +7,26 @@ describe("display currency", () => {
     expect(formatInRegion(1888000, DEFAULT_REGION)).toMatch(/Rp\s?1\.888\.000/);
   });
 
-  it("converts with live rates when they are available", () => {
+  it("shows the exact dollar price, whatever today's rupiah rate is", () => {
     const us = findRegion("US")!;
-    expect(formatInRegion(1600000, us, { USD: 1 / 16000 })).toBe("$100.00");
+    expect(formatInRegion(800000, us)).toBe("$50.00");
+    expect(formatInRegion(800000, us, { USD: 1 / 17000 })).toBe("$50.00");
+  });
+
+  it("converts other currencies from the dollar price with live rates", () => {
+    const uk = findRegion("GB")!;
+    expect(formatInRegion(800000, uk, { USD: 1 / 17000, GBP: 0.8 / 17000 })).toBe("£40.00");
   });
 
   it("falls back to the built-in rate until live rates load", () => {
     const hongKong = findRegion("hk")!;
-    expect(formatInRegion(2080000, hongKong)).toBe("HK$1,000.00");
+    // $104 at 16200 IDR/USD and 2080 IDR/HKD.
+    expect(formatInRegion(1664000, hongKong)).toBe("HK$810.00");
   });
 
   it("keeps whole numbers for currencies without minor units", () => {
     const japan = findRegion("JP")!;
-    expect(formatInRegion(1100000, japan, { JPY: 1 / 110 })).toBe("¥10,000");
+    expect(formatInRegion(1600000, japan, { USD: 1 / 16000, JPY: 150 / 16000 })).toBe("¥15,000");
   });
 });
 
@@ -35,6 +42,6 @@ describe("display currency for visitors abroad", () => {
 
   it("formats an estimate in a Wise transfer currency", async () => {
     const { formatInCurrency } = await import("./currency");
-    expect(formatInCurrency(1_000_000, "GBP", { GBP: 0.00004 })).toBe("£40.00");
+    expect(formatInCurrency(800_000, "GBP", { USD: 1 / 16000, GBP: 0.8 / 16000 })).toBe("£40.00");
   });
 });

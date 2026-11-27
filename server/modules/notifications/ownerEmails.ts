@@ -10,8 +10,8 @@ import {
   detailsTable,
   escapeHtml,
   formatIdr,
-  itemsTable,
   itemTextLine,
+  largeItemsList,
   paragraph,
   renderEmail,
   sectionTitle,
@@ -20,6 +20,8 @@ import {
   withProductImages,
   type EmailButton,
 } from "./emailLayout";
+import { orderActionButtons, wiseActionButtons } from "./emailActionLinks";
+import { orderTotals } from "../../../shared/pricing";
 
 export { paymentMethodLabel };
 
@@ -47,6 +49,9 @@ function sendToOwner(subject: string, text: string[], html: string) {
 
 type OwnerOrder = {
   reference: string;
+  /** Payment and fulfilment state, to offer the right one-tap actions. Defaults to an unpaid new order. */
+  paymentStatus?: string;
+  fulfillmentStage?: string | null;
   customerName?: string | null;
   email?: string | null;
   phone?: string | null;
@@ -58,13 +63,12 @@ type OwnerOrder = {
 const realEmail = (email?: string | null) => (email && !PLACEHOLDER_EMAIL.test(email) ? email : null);
 const realPhone = (phone?: string | null) => (phone && phone !== PLACEHOLDER_PHONE ? phone : null);
 
-/** Open-in-admin plus one-tap WhatsApp / email to the customer. */
-function ownerButtons(order: OwnerOrder): EmailButton[] {
+/** One-tap WhatsApp / email to the customer. */
+function contactButtons(order: OwnerOrder): EmailButton[] {
   const greeting = `Halo ${order.customerName || ""}, ini dari CFJ soal pesanan ${order.reference}.`;
   const whatsapp = whatsappLink(realPhone(order.phone), greeting);
   const email = realEmail(order.email);
   return [
-    { label: "Open in admin", href: adminOrderLink(order.reference) },
     ...(whatsapp ? [{ label: "WhatsApp customer", href: whatsapp, secondary: true }] : []),
     ...(email
       ? [{ label: "Email customer", href: `mailto:${email}?subject=${encodeURIComponent(`Your CFJ order ${order.reference}`)}`, secondary: true }]
@@ -102,6 +106,13 @@ async function sendOrderEmail(order: OwnerOrder, kind: "paid" | "request", payme
   const method = paymentMethodLabel(order.reference);
   const items = await withProductImages(order.lines);
   const isPaid = kind === "paid";
+  // Order actions work from the email itself: each button opens a small confirm page, not the admin.
+  const actions = orderActionButtons({
+    reference: order.reference,
+    paymentStatus: order.paymentStatus ?? (isPaid ? "paid" : "pending"),
+    fulfillmentStage: order.fulfillmentStage ?? "placed",
+  });
+  const totals = orderTotals(order.lines);
   const heading = isPaid ? `Paid — ready to pack` : `New order request`;
   const subject = isPaid
     ? `✅ Paid ${order.reference} · ${formatIdr(order.subtotal)} · ${order.customerName || "customer"}`
@@ -116,10 +127,12 @@ async function sendOrderEmail(order: OwnerOrder, kind: "paid" | "request", payme
       (isPaid
         ? callout(`Payment confirmed${paymentDetail ? `: ${escapeHtml(paymentDetail)}` : "."}`, "success")
         : callout("No online payment yet. Contact the customer to arrange payment and delivery.", "warning")) +
-      buttons(ownerButtons(order)) +
+      (actions.length ? sectionTitle("Process this order") + buttons(actions) : "") +
       sectionTitle(`Items (${order.lines.reduce((sum, line) => sum + line.quantity, 0)})`) +
-      itemsTable(items, order.subtotal) +
-      customerSection(order),
+      largeItemsList(items, order.subtotal) +
+      customerSection(order) +
+      buttons(contactButtons(order)) +
+      `<p style="margin:18px 0 0;font-size:12px;color:#6b6b6b;">Need more? <a href="${escapeHtml(adminOrderLink(order.reference))}" style="color:#6b6b6b;">Open in admin</a></p>`,
     footer: "Order notification for the CFJ shop owner",
   });
 
@@ -132,7 +145,9 @@ async function sendOrderEmail(order: OwnerOrder, kind: "paid" | "request", payme
     "Items:",
     ...order.lines.map(line => itemTextLine(line)),
     "",
+    ...(totals.discount > 0 ? [`Volume discount ${totals.discountPercent}% (${totals.pieces} pieces): -${formatIdr(totals.discount)}`] : []),
     `Total: ${formatIdr(order.subtotal)}`,
+    ...actions.map(action => `${action.label}: ${action.href}`),
     "",
     `Open in admin: ${adminOrderLink(order.reference)}`,
   ];
@@ -161,6 +176,7 @@ export async function notifyOwnerOrderPaid(reference: string, detail: string) {
 
 /** Email to the owner when an incoming Wise transfer needs a decision in the admin. */
 export function notifyOwnerWiseReview(payment: {
+  id: number;
   amount: string;
   currency: string;
   senderName: string | null;
@@ -182,7 +198,8 @@ export function notifyOwnerWiseReview(payment: {
         ["Likely order", payment.orderReference],
         ["Why", payment.note],
       ]) +
-      buttons([{ label: "Review in admin", href: adminLink }]),
+      buttons(wiseActionButtons(payment)) +
+      `<p style="margin:18px 0 0;font-size:12px;color:#6b6b6b;">Need more? <a href="${escapeHtml(adminLink)}" style="color:#6b6b6b;">Review in admin</a></p>`,
     footer: "Order notification for the CFJ shop owner",
   });
   sendToOwner(

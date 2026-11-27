@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { buildOrderRequestLines, getOrderTrackingDetails, recordOnlinePaymentOrder } from "./orderRequests";
+import { buildOrderRequestLines, getOrderTrackingDetails, recordOnlinePaymentOrder, sumOrderLines } from "./orderRequests";
 import * as db from "../../db";
 import { listCatalogAddOns } from "../catalog/csvCatalog";
 
@@ -39,7 +39,13 @@ describe("paid online orders", () => {
 describe("order request pricing", () => {
   it("uses server-authoritative IDR pricing for a customer request", () => {
     const [line] = buildOrderRequestLines([{ productId: "junction-ls", quantity: 2, color: "Ink", size: "M" }]);
-    expect(line).toMatchObject({ name: "Junction Long Sleeve", unitAmount: 1888000, lineTotal: 3776000 });
+    expect(line).toMatchObject({ name: "Junction Long Sleeve", unitAmount: 800000, lineTotal: 1600000 });
+  });
+
+  it("takes the volume discount off the amount to pay", () => {
+    const lines = buildOrderRequestLines([{ productId: "junction-ls", quantity: 2, color: "Ink", size: "M" }]);
+    // Two pieces: 20% off.
+    expect(sumOrderLines(lines)).toBe(1280000);
   });
 
   it("rejects unavailable products", () => {
@@ -62,9 +68,10 @@ describe("order request pricing", () => {
         },
       },
     ]);
-    expect(line.customization?.nameset).toMatchObject({ mode: "custom", price: 75000, fontReference: FONT_REFERENCE });
-    expect(line.customization?.patch).toMatchObject({ sku: patch.sku, name: patch.name, price: patch.price });
-    expect(line.unitAmount).toBe(1888000 + 75000 + patch.price);
+    // Shirt $50 + nameset $10 + patch $20.
+    expect(line.customization?.nameset).toMatchObject({ mode: "custom", price: 160000, fontReference: FONT_REFERENCE });
+    expect(line.customization?.patch).toMatchObject({ sku: patch.sku, name: patch.name, price: 320000 });
+    expect(line.unitAmount).toBe(800000 + 160000 + 320000);
   });
 
   it("requires a font reference for a custom nameset", () => {
@@ -86,8 +93,8 @@ describe("order request pricing", () => {
         customization: { nameset: { mode: "ready", name: "", number: "", sku: ready.sku, price: 0 } },
       },
     ]);
-    expect(line.customization?.nameset).toMatchObject({ mode: "ready", sku: ready.sku, name: ready.name, price: ready.price });
-    expect(line.unitAmount).toBe(1888000 + ready.price);
+    expect(line.customization?.nameset).toMatchObject({ mode: "ready", sku: ready.sku, name: ready.name, price: 160000 });
+    expect(line.unitAmount).toBe(800000 + 160000);
   });
 
   it("rejects sleeve patches that are not in the catalog", () => {

@@ -32,6 +32,12 @@ export const checkout: TranslationTable = {
     "在此填写备注...（如：欧冠字体、臂章贴右袖、周五前发货）",
   ],
   Subtotal: ["Subtotal", "小计"],
+  Items: ["Barang", "商品"],
+  "Volume discount {percent}% ({count} pieces)": ["Diskon jumlah {percent}% ({count} pcs)", "多件折扣 {percent}%（{count} 件）"],
+  "Add {count} more piece(s) to get {percent}% off your whole order.": [
+    "Tambah {count} pcs lagi untuk dapat diskon {percent}% untuk seluruh pesanan.",
+    "再加 {count} 件，整单即可享 {percent}% 折扣。",
+  ],
   "Prices in {currency} are estimates. You see the exact amount to pay before you confirm.": [
     "Harga dalam {currency} hanya perkiraan. Jumlah pasti yang harus dibayar ditampilkan sebelum kamu konfirmasi.",
     "{currency} 价格仅供参考。确认付款前会显示确切金额。",

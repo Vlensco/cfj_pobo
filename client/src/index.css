@@ -1341,3 +1341,20 @@ img {
     display: none;
   }
 }
+
+/* Volume discount in the bag */
+.summary-row-muted {
+  color: #6d6e69;
+}
+.summary-row-discount {
+  color: #1e7d3c;
+  font-weight: 600;
+}
+.drawer-foot > p.discount-nudge {
+  margin: -2px 0 12px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: #fff6d6;
+  color: #5c4a00;
+  font-size: 11px;
+}

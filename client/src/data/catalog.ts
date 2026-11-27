@@ -1,6 +1,9 @@
 import { NO_SIZE, SHIRT_SIZES, sizesForProduct } from "@shared/sizes";
 import { formatProductStory } from "@/lib/textUtils";
 import { parseProductCustomizationMeta } from "@shared/customization";
+import { NAMESET_ADDON_IDR, PRICES_USD, productPriceIdr, usdToIdr } from "@shared/pricing";
+
+const SHIRT_PRICE_IDR = usdToIdr(PRICES_USD.shirt);
 
 export type Product = {
   id: string;
@@ -31,7 +34,7 @@ export const productCatalog: Product[] = [
     slug: "junction-long-sleeve",
     name: "Junction Long Sleeve",
     collection: "The 90s Study",
-    price: 1888000,
+    price: SHIRT_PRICE_IDR,
     publishedAt: "2026-01-06",
     image: "/cfj_90s_study.jpg",
     gallery: ["/cfj_90s_study.jpg", "/manus-storage/terrace-junction-detail_ef939da9.jpg"],
@@ -42,7 +45,7 @@ export const productCatalog: Product[] = [
     story: "A quiet study in movement and return. Junction borrows the tempo of a late arrival beneath the floodlights, translated into an entirely original seam language.",
     details: ["Abstract contrast piping", "Ribbed collar and cuffs", "Small-batch production"],
     hasNameset: true,
-    namesetPrice: 75000,
+    namesetPrice: NAMESET_ADDON_IDR,
     defaultPatchSku: "PL-BADGE-26",
     tags: "Drop 01, Shirt, nameset:75000, patch_sku:PL-BADGE-26",
   },
@@ -51,7 +54,7 @@ export const productCatalog: Product[] = [
     slug: "interval-track-jacket",
     name: "Interval Track Jacket",
     collection: "The 90s Study",
-    price: 2976000,
+    price: SHIRT_PRICE_IDR,
     publishedAt: "2026-01-28",
     image: "/manus-storage/terrace-interval-v2_a26c6c2e.jpg",
     gallery: ["/manus-storage/terrace-interval-v2_a26c6c2e.jpg", "/manus-storage/terrace-interval-detail_45bab896.jpg"],
@@ -62,7 +65,7 @@ export const productCatalog: Product[] = [
     story: "Built for the space between matches. A considered outer layer with a soft structure and the exacting lines of an architectural warm-up.",
     details: ["Two-way front zip", "Concealed side pockets", "Adjustable drawcord hem"],
     hasNameset: false,
-    namesetPrice: 75000,
+    namesetPrice: NAMESET_ADDON_IDR,
     defaultPatchSku: "PL-BADGE-26",
     tags: "Drop 01, Jacket, no-nameset",
   },
@@ -71,7 +74,7 @@ export const productCatalog: Product[] = [
     slug: "archive-knit-polo",
     name: "Archive Knit Polo",
     collection: "The 70s Study",
-    price: 2272000,
+    price: SHIRT_PRICE_IDR,
     publishedAt: "2026-01-15",
     image: "/cfj_70s_study.jpg",
     gallery: ["/cfj_70s_study.jpg", "/manus-storage/terrace-archive-detail_d54321e6.jpg"],
@@ -82,7 +85,7 @@ export const productCatalog: Product[] = [
     story: "The softness of an archive knit, recut for a modern rhythm. Its restrained contrast collar is a nod to shared afternoons, not a borrowed history.",
     details: ["Fine-gauge merino-cotton", "Contrast knit collar", "Brass-tone cuff stitch"],
     hasNameset: true,
-    namesetPrice: 75000,
+    namesetPrice: NAMESET_ADDON_IDR,
     defaultPatchSku: "PL-BADGE-26",
     tags: "Drop 01, Polo, nameset:75000, patch_sku:PL-BADGE-26",
   },
@@ -91,7 +94,7 @@ export const productCatalog: Product[] = [
     slug: "halfway-cap",
     name: "Halfway Cap",
     collection: "Objects for Matchday",
-    price: 928000,
+    price: SHIRT_PRICE_IDR,
     publishedAt: "2026-02-12",
     image: "/cfj_matchday_study.jpg",
     gallery: ["/cfj_matchday_study.jpg", "/manus-storage/terrace-cap-detail_9b346af2.jpg"],
@@ -176,7 +179,8 @@ const imageSrc = (image: CatalogImage | undefined) => (typeof image === "string"
 
 
 export function dbProductToStoreProduct(item: CatalogSource): Product {
-  const price = toIdrPrice(item.primaryVariant?.price || item.variants?.[0]?.price || item.price);
+  // Flat shop prices (shirts $50, patches $20) whatever the stored variant price says.
+  const price = productPriceIdr({ name: item.title || item.name, tags: item.tags });
 
   const image = imageSrc(item.images?.[0]) || item.primaryImage?.src || item.image || FALLBACK_IMAGE;
   const imageList = (item.images ?? []).map(imageSrc).filter((src): src is string => Boolean(src));

@@ -6,6 +6,7 @@ import { saveCustomerOrder } from "@/lib/orderStorage";
 import { trpc } from "@/lib/trpc";
 import { paymentMethodsForCountry } from "@shared/payments";
 import { NO_SIZE } from "@shared/sizes";
+import { nextDiscountTier } from "@shared/pricing";
 import { DEFAULT_REGION } from "@shared/regions";
 import {
   AlertTriangle,
@@ -124,7 +125,8 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
   const formatPrice = useFormatPrice();
   const formatInCurrency = useFormatInCurrency();
   const { region, isBaseCurrency } = useRegion();
-  const { items, itemCount, subtotal, orderNotes, setOrderNotes, clearCart } = useCart();
+  const { items, itemCount, subtotal, totals, orderNotes, setOrderNotes, clearCart } = useCart();
+  const nextTier = nextDiscountTier(totals.pieces);
   const [stage, setStage] = useState<DrawerStage>("bag");
   const [reference, setReference] = useState("");
   const authQuery = trpc.auth.me.useQuery();
@@ -601,10 +603,30 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
 
             {!!items.length && (
               <div className="drawer-foot">
+                {totals.discount > 0 && (
+                  <>
+                    <div className="summary-row summary-row-muted">
+                      <span>{t("Items")}</span>
+                      <span>{formatPrice(totals.itemsTotal)}</span>
+                    </div>
+                    <div className="summary-row summary-row-discount">
+                      <span>{t("Volume discount {percent}% ({count} pieces)", { percent: totals.discountPercent, count: totals.pieces })}</span>
+                      <span>−{formatPrice(totals.discount)}</span>
+                    </div>
+                  </>
+                )}
                 <div className="summary-row">
                   <span>{t("Subtotal")}</span>
                   <strong>{formatPrice(subtotal)}</strong>
                 </div>
+                {nextTier && (
+                  <p className="discount-nudge">
+                    {t("Add {count} more piece(s) to get {percent}% off your whole order.", {
+                      count: nextTier.piecesNeeded,
+                      percent: nextTier.percent,
+                    })}
+                  </p>
+                )}
                 {!isBaseCurrency && (
                   <p className="currency-note">
                     {t("Prices in {currency} are estimates. You see the exact amount to pay before you confirm.", {

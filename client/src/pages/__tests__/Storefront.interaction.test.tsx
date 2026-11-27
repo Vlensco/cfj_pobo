@@ -18,6 +18,7 @@ vi.mock("@/contexts/CartContext", () => ({
     items: [cartItem],
     itemCount: 1,
     subtotal: 1888000,
+    totals: { itemsTotal: 1888000, pieces: 1, discountPercent: 0, discount: 0, total: 1888000 },
     updateQuantity: vi.fn(),
     removeItem: vi.fn(),
     clearCart: vi.fn(),
@@ -130,10 +131,11 @@ describe("storefront interactions", () => {
     expect(screen.getByText("4 pieces in view")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "The 90s Study" }));
     expect(screen.getByText("2 pieces in view")).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Price"), { target: { value: "2.5m-plus" } });
-    expect(screen.getByText("1 piece in view")).toBeTruthy();
-    expect(screen.getByText("Interval Track Jacket")).toBeTruthy();
+    // Every shirt is $50 (Rp800.000), so the 90s pieces are all under Rp1m and none above Rp2.5m.
     fireEvent.change(screen.getByLabelText("Price"), { target: { value: "under-1m" } });
+    expect(screen.getByText("2 pieces in view")).toBeTruthy();
+    expect(screen.getByText("Interval Track Jacket")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Price"), { target: { value: "2.5m-plus" } });
     expect(screen.getByText("0 pieces in view")).toBeTruthy();
     expect(screen.getByText("Try a different study.")).toBeTruthy();
   });
@@ -143,9 +145,9 @@ describe("storefront interactions", () => {
     expect(screen.getByText("1 piece in view")).toBeTruthy();
     expect(window.location.search).toBe("?q=jacket");
     fireEvent.click(screen.getByRole("button", { name: "The 90s Study" }));
-    fireEvent.change(screen.getByLabelText("Price"), { target: { value: "2.5m-plus" } });
+    fireEvent.change(screen.getByLabelText("Price"), { target: { value: "under-1m" } });
     fireEvent.change(screen.getByLabelText("Sort"), { target: { value: "newest" } });
-    expect(window.location.search).toBe("?q=jacket&category=90s&price=2.5m-plus&sort=newest");
+    expect(window.location.search).toBe("?q=jacket&category=90s&price=under-1m&sort=newest");
     expect(screen.getByText("Interval Track Jacket")).toBeTruthy();
   });
   it("switches the whole storefront between English, Indonesian, and Chinese", () => {

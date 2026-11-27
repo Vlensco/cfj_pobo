@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { productCatalog } from "@/data/catalog";
+import { productCatalog as shopCatalog } from "@/data/catalog";
+
+/** Shop prices are flat now; distinct prices keep the price filter and sort testable. */
+const testPrices: Record<string, number> = { "junction-ls": 1888000, "interval-jacket": 2976000, "archive-polo": 2272000, "halfway-cap": 928000 };
+const productCatalog = shopCatalog.map(product => ({ ...product, price: testPrices[product.id] ?? product.price }));
 import { applyCatalogPreferences, defaultCatalogPreferences, readCatalogPreferences, writeCatalogPreferences } from "./catalogFilters";
 
 describe("catalog discovery preferences", () => {

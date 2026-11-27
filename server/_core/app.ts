@@ -8,6 +8,7 @@ import { stripeWebhookHandler } from "../modules/payments/stripeWebhook";
 import { nowpaymentsWebhookHandler } from "../modules/payments/nowpaymentsWebhook";
 import { midtransNotificationHandler } from "../modules/payments/midtransWebhook";
 import { registerUploadRoutes } from "../modules/uploads/uploads";
+import { registerEmailActionRoutes } from "../modules/notifications/emailActions";
 import { registerLegacyRedirects } from "./legacyRedirects";
 import { createContext } from "./context";
 
@@ -51,6 +52,8 @@ export function createExpressApp() {
   registerLegacyRedirects(app);
   registerStorageProxy(app);
   registerOAuthRoutes(app);
+  // One-tap order actions from the owner's notification emails (signed links, see emailActions.ts).
+  registerEmailActionRoutes(app);
   app.post(["/api/scheduled/follow-up-reminders", "/scheduled/follow-up-reminders"], followUpReminderHandler);
 
   app.get(["/api/health", "/health"], (_req, res) => {

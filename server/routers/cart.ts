@@ -8,7 +8,7 @@ import { buildOrderRequestLines, OrderRequestLineInput, sumOrderLines } from "..
  */
 export const cartItemSchema = z.object({
   productId: z.string().min(1).max(255),
-  quantity: z.number().int().min(1).max(8),
+  quantity: z.number().int().min(1).max(200),
   color: z.string().min(1).max(30),
   size: z.string().min(1).max(30),
   customization: z
@@ -42,7 +42,7 @@ export const cartItemSchema = z.object({
     .optional(),
 });
 
-export const cartItemsSchema = z.array(cartItemSchema).min(1).max(12);
+export const cartItemsSchema = z.array(cartItemSchema).min(1).max(60);
 
 /** Prices a cart from the server catalog so checkout totals cannot be set by the client. */
 export function priceCart(items: OrderRequestLineInput[]) {

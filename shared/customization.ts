@@ -1,3 +1,5 @@
+import { NAMESET_ADDON_IDR } from "./pricing";
+
 /** Largest font reference a customer may attach to a custom nameset. */
 export const FONT_REFERENCE_MAX_BYTES = 5 * 1024 * 1024;
 
@@ -46,21 +48,15 @@ export interface ProductCustomizationMeta {
 }
 
 export function parseProductCustomizationMeta(tags?: string | null): ProductCustomizationMeta {
+  // Every nameset costs the same flat add-on price; an old "nameset:<price>" tag no longer changes it.
+  const namesetPrice = NAMESET_ADDON_IDR;
   if (!tags) {
-    return { hasNameset: true, namesetPrice: 75000, patchSku: "" };
+    return { hasNameset: true, namesetPrice, patchSku: "" };
   }
 
   const tagList = tags.split(",").map(t => t.trim());
-  const namesetTag = tagList.find(t => t.toLowerCase().startsWith("nameset:"));
   const patchTag = tagList.find(t => t.toLowerCase().startsWith("patch:") || t.toLowerCase().startsWith("patch_sku:"));
   const noNamesetTag = tagList.some(t => t.toLowerCase() === "no-nameset" || t.toLowerCase() === "nameset:false");
-
-  let namesetPrice = 75000;
-  if (namesetTag) {
-    const rawVal = namesetTag.split(":")[1]?.trim();
-    const val = parseInt(rawVal, 10);
-    if (!isNaN(val) && val >= 0) namesetPrice = val;
-  }
 
   // No sleeve patch is preselected unless the product names one: a paid add-on should be opt-in.
   let patchSku = "";

@@ -23,7 +23,7 @@ export const catalogRouter = router({
    * its font reference) before the customer tries to pay.
    */
   validateCart: publicProcedure
-    .input(z.object({ items: z.array(cartItemSchema).max(12) }))
+    .input(z.object({ items: z.array(cartItemSchema).max(60) }))
     .query(({ input }) =>
       input.items.map(item => {
         try {

@@ -3,8 +3,8 @@ import { AdminHeader } from "@/components/admin/AdminHeader";
 import { ProductFormModal, type ProductFormData } from "@/components/admin/ProductFormModal";
 import { PageEntrance } from "@/components/MotionReveal";
 import { PaginationControl } from "@/components/PaginationControl";
-import { toIdrPrice } from "@/data/catalog";
 import { formatPrice } from "@/lib/money";
+import { FALLBACK_IDR_PER_USD, PRICES_USD, productKind, productPriceIdr } from "@shared/pricing";
 import { trpc } from "@/lib/trpc";
 import { parseProductCustomizationMeta, serializeProductCustomizationMeta } from "@shared/customization";
 import { Boxes, Edit, Eye, EyeOff, LoaderCircle, Plus, Search, Trash2 } from "lucide-react";
@@ -42,12 +42,12 @@ const STATE_LABELS: Record<ProductState, { label: string; hint: string }> = {
   suspended: { label: "Suspended", hint: "Hidden from customers" },
 };
 const FALLBACK_IMAGE = "/manus-storage/terrace-junction-v2_75e8572e.jpg";
-const DEFAULT_NAMESET_PRICE = 75000;
+const DEFAULT_NAMESET_PRICE = 0;
 
 const NEW_PRODUCT: ProductFormData = {
   handle: "",
   title: "",
-  price: "1888000",
+  price: "0",
   type: "Apparel",
   tags: "Drop 01",
   imageUrl: FALLBACK_IMAGE,
@@ -164,9 +164,15 @@ export default function AdminCatalog() {
     setPage(1);
   };
 
+  // Prices follow the live USD→IDR rate the server checks out with.
+  const rateQuery = trpc.region.current.useQuery(undefined, { staleTime: 30 * 60 * 1000, retry: false });
+  const idrPerUsd = rateQuery.data?.idrPerUsd ?? FALLBACK_IDR_PER_USD;
+
   const submitProduct = (values: ProductFormData) => {
     const { hasNameset, namesetPrice, patchSku, ...product } = values;
-    const payload = { ...product, tags: withCustomizationTags(values) };
+    // Prices are automatic (shared/pricing.ts); the stored price is kept in step for exports.
+    const price = String(productPriceIdr({ name: values.title, tags: values.tags }, idrPerUsd));
+    const payload = { ...product, price, tags: withCustomizationTags(values) };
     if (modal?.mode === "edit") updateMutation.mutate(payload);
     else createMutation.mutate(payload);
   };
@@ -301,7 +307,10 @@ export default function AdminCatalog() {
                             <code>{item.handle}</code>
                           </td>
                           <td>
-                            <strong>{formatPrice(toIdrPrice(item.primaryVariant?.price))}</strong>
+                            <strong>${PRICES_USD[productKind({ name: item.title, tags: item.tags })]}</strong>
+                            <small className="status-hint">
+                              {formatPrice(productPriceIdr({ name: item.title, tags: item.tags }, idrPerUsd))}
+                            </small>
                           </td>
                           <td>
                             <span className={`status-pill ${isActive ? "published" : state}`}>
@@ -371,6 +380,7 @@ export default function AdminCatalog() {
             mode={modal.mode}
             initialValues={modal.mode === "edit" ? modal.product : NEW_PRODUCT}
             isSaving={createMutation.isPending || updateMutation.isPending}
+            idrPerUsd={idrPerUsd}
             onSubmit={submitProduct}
             onClose={() => setModal(null)}
           />

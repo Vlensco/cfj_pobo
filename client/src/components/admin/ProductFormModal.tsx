@@ -1,4 +1,6 @@
+import { formatPrice } from "@/lib/money";
 import { trpc } from "@/lib/trpc";
+import { namesetAddonIdr, PRICES_USD, productKind, productPriceIdr } from "@shared/pricing";
 import { X } from "lucide-react";
 import { FormEvent, useState } from "react";
 
@@ -21,6 +23,8 @@ type Props = {
   isSaving: boolean;
   onSubmit: (values: ProductFormData) => void;
   onClose: () => void;
+  /** Today's USD→IDR shop rate, to show the automatic price. */
+  idrPerUsd: number;
 };
 
 const COPY = {
@@ -43,7 +47,7 @@ const slugify = (title: string) =>
     .replace(/^-|-$/g, "");
 
 /** Create / edit dialog for a catalog piece. The handle is fixed once a piece exists. */
-export function ProductFormModal({ mode, initialValues, isSaving, onSubmit, onClose }: Props) {
+export function ProductFormModal({ mode, initialValues, isSaving, onSubmit, onClose, idrPerUsd }: Props) {
   const [values, setValues] = useState(initialValues);
   const patchOptions = trpc.catalog.addOns.useQuery({ kind: "patch", limit: 1500 }, { staleTime: 10 * 60 * 1000 });
   const isCreate = mode === "create";
@@ -112,14 +116,14 @@ export function ProductFormModal({ mode, initialValues, isSaving, onSubmit, onCl
 
           <div className="form-row">
             <label>
-              Price (IDR)
+              Price (automatic)
               <input
-                type="number"
-                required
-                min={0}
-                value={values.price}
-                onChange={event => setField("price", event.target.value)}
-                placeholder="1888000"
+                type="text"
+                readOnly
+                value={`$${PRICES_USD[productKind({ name: values.title, tags: values.tags })]} · ${formatPrice(
+                  productPriceIdr({ name: values.title, tags: values.tags }, idrPerUsd)
+                )}`}
+                title="Shirts $50, patches $20, nameset +$10. Rupiah follows today's USD rate."
               />
             </label>
             <label>
@@ -169,14 +173,8 @@ export function ProductFormModal({ mode, initialValues, isSaving, onSubmit, onCl
             {values.hasNameset && (
               <div className="form-row">
                 <label>
-                  Harga Addon Nameset (IDR)
-                  <input
-                    type="number"
-                    min={0}
-                    value={values.namesetPrice}
-                    onChange={event => setField("namesetPrice", event.target.value)}
-                    placeholder="75000"
-                  />
+                  Harga Addon Nameset (otomatis)
+                  <input type="text" readOnly value={`+$${PRICES_USD.nameset} · ${formatPrice(namesetAddonIdr(idrPerUsd))}`} />
                 </label>
                 <label>
                   Default Connected Patch SKU

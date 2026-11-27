@@ -27,7 +27,7 @@ const ARTICLES: Article[] = [
     category: "Field Notes",
     readTime: "4 min read",
     date: "August 2026",
-    image: "/manus-storage/terrace-hero-campaign_f4438644.jpg",
+    image: "/cfj-hero-fransco.jpg",
     excerpt:
       "Before the stadium roars, before the tactical shape is revealed, there is the walk. Cold air on damp brickwork, train station concourses, and the shared language of silhouette.",
     content: [

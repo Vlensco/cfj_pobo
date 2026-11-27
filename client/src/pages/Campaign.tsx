@@ -11,7 +11,7 @@ export default function Campaign() {
         {/* Hero Section */}
         <section className="campaign-hero">
           <img
-            src="/manus-storage/terrace-hero-campaign_f4438644.jpg"
+            src="/cfj-hero-fransco.jpg"
             alt={t("Terrace Lookbook Campaign")}
             className="campaign-hero-img"
           />

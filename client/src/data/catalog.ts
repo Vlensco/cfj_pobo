@@ -1,9 +1,11 @@
 import { NO_SIZE, SHIRT_SIZES, sizesForProduct } from "@shared/sizes";
 import { formatProductStory } from "@/lib/textUtils";
 import { parseProductCustomizationMeta } from "@shared/customization";
-import { NAMESET_ADDON_IDR, PRICES_USD, productPriceIdr, usdToIdr } from "@shared/pricing";
+import { FALLBACK_IDR_PER_USD, namesetAddonIdr, PRICES_USD, productPriceIdr, usdToIdr } from "@shared/pricing";
 
-const SHIRT_PRICE_IDR = usdToIdr(PRICES_USD.shirt);
+// Placeholders at the fallback rate; pages reprice products with today's rate (withShopPrices).
+const SHIRT_PRICE_IDR = usdToIdr(PRICES_USD.shirt, FALLBACK_IDR_PER_USD);
+const NAMESET_ADDON_IDR = namesetAddonIdr(FALLBACK_IDR_PER_USD);
 
 export type Product = {
   id: string;
@@ -180,7 +182,7 @@ const imageSrc = (image: CatalogImage | undefined) => (typeof image === "string"
 
 export function dbProductToStoreProduct(item: CatalogSource): Product {
   // Flat shop prices (shirts $50, patches $20) whatever the stored variant price says.
-  const price = productPriceIdr({ name: item.title || item.name, tags: item.tags });
+  const price = productPriceIdr({ name: item.title || item.name, tags: item.tags }, FALLBACK_IDR_PER_USD);
 
   const image = imageSrc(item.images?.[0]) || item.primaryImage?.src || item.image || FALLBACK_IMAGE;
   const imageList = (item.images ?? []).map(imageSrc).filter((src): src is string => Boolean(src));
@@ -214,3 +216,17 @@ export function dbProductToStoreProduct(item: CatalogSource): Product {
 }
 
 export const getProductBySlug = (slug: string) => productCatalog.find(product => product.slug === slug);
+
+/**
+ * The product priced at today's shop rate: dollar price list (shirts $50, patches $20, nameset +$10)
+ * times the USD→IDR rate the server checks out with. Use with `useShopRate()`.
+ */
+export function withShopPrice(product: Product, idrPerUsd: number): Product {
+  return {
+    ...product,
+    price: productPriceIdr({ name: product.name, tags: product.tags }, idrPerUsd),
+    namesetPrice: product.hasNameset === false ? 0 : namesetAddonIdr(idrPerUsd),
+  };
+}
+
+export const withShopPrices = (products: Product[], idrPerUsd: number) => products.map(product => withShopPrice(product, idrPerUsd));

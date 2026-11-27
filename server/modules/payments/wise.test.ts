@@ -68,21 +68,21 @@ describe("Wise accounts file", () => {
 describe("Wise IDR conversion", () => {
   it("charges the exact dollar price for USD transfers, without a rate lookup", async () => {
     const { convertIdrWithWise } = await loadModule({ WISE_API_TOKEN: "token", WISE_RATE_MARKUP_PERCENT: "3" });
-    await expect(convertIdrWithWise(800_000, "USD")).resolves.toEqual({ amount: 50, rate: 1 / 16000 });
+    await expect(convertIdrWithWise(800_000, "USD", 16000)).resolves.toEqual({ amount: 50, rate: 1 / 16000 });
     expect(get).not.toHaveBeenCalled();
   });
 
   it("converts the dollar price with the mid-market rate when no markup is set", async () => {
     get.mockResolvedValue({ data: [{ rate: 0.8 }] });
     const { convertIdrWithWise } = await loadModule({ WISE_API_TOKEN: "token" });
-    await expect(convertIdrWithWise(800_000, "GBP")).resolves.toEqual({ amount: 40, rate: 0.8 / 16000 });
+    await expect(convertIdrWithWise(800_000, "GBP", 16000)).resolves.toEqual({ amount: 40, rate: 0.8 / 16000 });
     expect(get).toHaveBeenCalledWith("/v1/rates", { params: { source: "USD", target: "GBP" } });
   });
 
   it("adds the configured markup and rounds up to the cent", async () => {
     get.mockResolvedValue({ data: [{ rate: 0.8 }] });
     const { convertIdrWithWise } = await loadModule({ WISE_API_TOKEN: "token", WISE_RATE_MARKUP_PERCENT: "3" });
-    const { amount } = await convertIdrWithWise(800_000, "GBP");
+    const { amount } = await convertIdrWithWise(800_000, "GBP", 16000);
     expect(amount).toBe(41.2);
   });
 });

@@ -21,7 +21,7 @@ export const nowpaymentsRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       assertPaymentMethodAllowed(ctx.user, "crypto");
-      const { lines, subtotal } = priceCart(input.items);
+      const { lines, subtotal, idrPerUsd } = priceCart(input.items);
       const orderDescription = lines
         .map(line => `${line.quantity}x ${describeOrderLine(line)}`)
         .join(", ")
@@ -32,6 +32,7 @@ export const nowpaymentsRouter = router({
 
       const invoice = await createCryptoInvoice({
         amount: subtotal,
+        idrPerUsd,
         orderId,
         orderDescription,
         customerEmail,

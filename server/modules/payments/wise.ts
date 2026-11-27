@@ -2,7 +2,6 @@ import axios from "axios";
 import { existsSync, readFileSync } from "fs";
 import { resolve } from "path";
 import { ENV } from "../../_core/env";
-import { SHOP_IDR_PER_USD } from "../../../shared/pricing";
 
 /**
  * Wise has no hosted checkout: customers pay by bank transfer into the shop's
@@ -148,20 +147,20 @@ export async function getWiseBankAccount(currency: string): Promise<WiseBankAcco
  * Converts a rupiah amount into `currency` with Wise's live mid-market rate plus the configured
  * markup, rounded up to the cent. The returned rate is the one the customer is charged.
  */
-export async function convertIdrWithWise(idrAmount: number, currency: string): Promise<{ amount: number; rate: number }> {
-  // Prices are set in dollars at a fixed shop rate, so a dollar transfer is the exact dollar price.
-  const usd = idrAmount / SHOP_IDR_PER_USD;
+export async function convertIdrWithWise(
+  idrAmount: number,
+  currency: string,
+  idrPerUsd: number
+): Promise<{ amount: number; rate: number }> {
+  // Prices are set in dollars; `idrPerUsd` is the rate the rupiah amount was priced with, so a dollar
+  // transfer is the exact dollar price.
+  const usd = idrAmount / idrPerUsd;
   const target = currency.toUpperCase();
-  if (target === "USD") return { amount: Math.ceil(Math.round(usd * 1e4) / 100) / 100, rate: 1 / SHOP_IDR_PER_USD };
+  if (target === "USD") return { amount: Math.ceil(Math.round(usd * 1e4) / 100) / 100, rate: 1 / idrPerUsd };
 
-  const { data } = await wiseClient().get<Array<{ rate: number }>>("/v1/rates", {
-    params: { source: "USD", target },
-  });
-  const midRate = data[0]?.rate;
-  if (!midRate || midRate <= 0) throw new Error(`Wise returned no USD→${currency} rate.`);
-  const usdRate = midRate * (1 + ENV.wiseRateMarkupPercent / 100);
+  const usdRate = (await getWiseMidRate("USD", target)) * (1 + ENV.wiseRateMarkupPercent / 100);
   // Round before ceil so float noise (e.g. 35.0000000001) does not add a cent.
-  return { amount: Math.ceil(Math.round(usd * usdRate * 1e6) / 1e4) / 100, rate: usdRate / SHOP_IDR_PER_USD };
+  return { amount: Math.ceil(Math.round(usd * usdRate * 1e6) / 1e4) / 100, rate: usdRate / idrPerUsd };
 }
 
 export type WiseCredit = {
@@ -221,4 +220,12 @@ export async function fetchWiseCredits(since: Date, until = new Date()): Promise
     }
   }
   return credits;
+}
+
+/** Wise's live mid-market rate, e.g. USD→IDR. Throws when Wise is not configured or answers nothing. */
+export async function getWiseMidRate(source: string, target: string): Promise<number> {
+  const { data } = await wiseClient().get<Array<{ rate: number }>>("/v1/rates", { params: { source, target } });
+  const rate = data[0]?.rate;
+  if (!rate || rate <= 0) throw new Error(`Wise returned no ${source}→${target} rate.`);
+  return rate;
 }

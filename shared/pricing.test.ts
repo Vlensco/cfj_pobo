@@ -1,16 +1,31 @@
 import { describe, expect, it } from "vitest";
-import { countPieces, nextDiscountTier, orderTotals, productKind, productPriceIdr, unitPriceIdr, volumeDiscountPercent } from "./pricing";
+import {
+  countPieces,
+  nextDiscountTier,
+  orderTotals,
+  productKind,
+  productPriceIdr,
+  roundShopRate,
+  unitPriceIdr,
+  volumeDiscountPercent,
+} from "./pricing";
 
 describe("flat shop prices", () => {
-  it("prices shirts at $50, patches at $20 and namesets at $10", () => {
-    expect(productPriceIdr({ name: "1991/92 Manchester City Third", tags: "Shirt, 90's" })).toBe(800000);
-    expect(productPriceIdr({ name: "Serie A Patch", tags: "Patch, Serie A" })).toBe(320000);
+  it("prices shirts at $50, patches at $20 and namesets at $10, at the given rate", () => {
+    expect(productPriceIdr({ name: "1991/92 Manchester City Third", tags: "Shirt, 90's" }, 16000)).toBe(800000);
+    expect(productPriceIdr({ name: "1991/92 Manchester City Third", tags: "Shirt, 90's" }, 18350)).toBe(917500);
+    expect(productPriceIdr({ name: "Serie A Patch", tags: "Patch, Serie A" }, 16000)).toBe(320000);
     expect(productKind({ name: "Zidane Juventus Nameset", tags: "Patch, nameset" })).toBe("nameset");
   });
 
   it("adds $10 for a nameset and $20 for a patch on a shirt", () => {
     const shirt = { name: "AC Milan 1996 Home", tags: "Shirt" };
-    expect(unitPriceIdr(shirt, { nameset: {}, patch: {} })).toBe(800000 + 160000 + 320000);
+    expect(unitPriceIdr(shirt, { nameset: {}, patch: {} }, 16000)).toBe(800000 + 160000 + 320000);
+  });
+
+  it("rounds the market rate to Rp50", () => {
+    expect(roundShopRate(18350.06)).toBe(18350);
+    expect(roundShopRate(18376)).toBe(18400);
   });
 });
 

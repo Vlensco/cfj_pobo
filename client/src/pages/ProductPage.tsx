@@ -6,10 +6,10 @@ import { useT } from "@/i18n";
 import { FadeIn, PageEntrance, StaggerContainer, StaggerItem } from "@/components/MotionReveal";
 import { ProductCard } from "@/components/ProductCard";
 import { useCart } from "@/contexts/CartContext";
-import { dbProductToStoreProduct, getProductBySlug, productCatalog } from "@/data/catalog";
+import { dbProductToStoreProduct, getProductBySlug, productCatalog, withShopPrice, withShopPrices } from "@/data/catalog";
 import { isAddOn } from "@/lib/catalogFilters";
 import { ADD_TO_BAG_FEEDBACK_MS } from "@/lib/interactionTimings";
-import { useFormatPrice } from "@/lib/currency";
+import { useFormatPrice, useShopRate } from "@/lib/currency";
 import { ArrowLeft, ChevronDown, LoaderCircle, Plus, Ruler } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -29,12 +29,11 @@ export default function ProductPage() {
   const productDetailQuery = trpc.adminProducts.getDetails.useQuery({ handle: slug }, { enabled: Boolean(slug) });
   const allListQuery = trpc.adminProducts.list.useQuery({ pageSize: 120 });
 
+  const shopRate = useShopRate();
   const product = useMemo(() => {
-    if (productDetailQuery.data) {
-      return dbProductToStoreProduct(productDetailQuery.data);
-    }
-    return getProductBySlug(slug);
-  }, [productDetailQuery.data, slug]);
+    const found = productDetailQuery.data ? dbProductToStoreProduct(productDetailQuery.data) : getProductBySlug(slug);
+    return found && withShopPrice(found, shopRate);
+  }, [productDetailQuery.data, slug, shopRate]);
 
   const { addItem } = useCart();
   const trackEvent = trpc.analytics.trackEvent.useMutation();
@@ -55,11 +54,9 @@ export default function ProductPage() {
   }, [slug, product?.id]);
 
   const allProducts = useMemo(() => {
-    if (allListQuery.data?.products?.length) {
-      return allListQuery.data.products.map(dbProductToStoreProduct);
-    }
-    return productCatalog;
-  }, [allListQuery.data?.products]);
+    const list = allListQuery.data?.products?.length ? allListQuery.data.products.map(dbProductToStoreProduct) : productCatalog;
+    return withShopPrices(list, shopRate);
+  }, [allListQuery.data?.products, shopRate]);
 
   // Shirts suggest shirts, patches suggest patches (same add-on rule as the Shop page).
   const related = useMemo(() => {

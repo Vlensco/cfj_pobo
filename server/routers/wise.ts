@@ -48,11 +48,11 @@ export const wiseRouter = router({
         throw new TRPCError({ code: "BAD_REQUEST", message: `Payments in ${currency} are not accepted.` });
       }
 
-      const { lines, subtotal } = priceCart(input.items);
+      const { lines, subtotal, idrPerUsd } = priceCart(input.items);
       const reference = `${REFERENCE_PREFIX}${nanoid(8).toUpperCase().replace(/[^A-Z0-9]/g, "X")}`;
 
       try {
-        const converted = await convertIdrWithWise(subtotal, currency);
+        const converted = await convertIdrWithWise(subtotal, currency, idrPerUsd);
         const rate = converted.rate;
         // A few extra cents make the amount unique among unpaid orders, so a transfer that is
         // missing the reference can still be traced to this order.

@@ -1,7 +1,8 @@
+import { useShopRate } from "@/lib/currency";
 import { useT } from "@/i18n";
 import { FadeIn, PageEntrance, StaggerContainer, StaggerItem } from "@/components/MotionReveal";
 import { ProductCard } from "@/components/ProductCard";
-import { collections, dbProductToStoreProduct, productCatalog } from "@/data/catalog";
+import { collections, dbProductToStoreProduct, productCatalog, withShopPrices } from "@/data/catalog";
 import { isAddOn } from "@/lib/catalogFilters";
 import { trpc } from "@/lib/trpc";
 import { ArrowDownRight, ArrowUpRight, Sparkle } from "lucide-react";
@@ -18,6 +19,7 @@ export default function Home() {
   const t = useT();
   // The newest products are often patches and namesets, so fetch enough to find three shirts.
   const catalogQuery = trpc.adminProducts.list.useQuery({ pageSize: 60 });
+  const shopRate = useShopRate();
   const featuredProducts = useMemo(() => {
     const items = (catalogQuery.data?.products ?? []).map(dbProductToStoreProduct);
     const seen = new Set<string>();
@@ -31,8 +33,8 @@ export default function Home() {
         if (shirts.length >= 3) break;
       }
     }
-    return shirts.length ? shirts : productCatalog.slice(0, 3);
-  }, [catalogQuery.data?.products]);
+    return withShopPrices(shirts.length ? shirts : productCatalog.slice(0, 3), shopRate);
+  }, [catalogQuery.data?.products, shopRate]);
   return (
     <PageEntrance>
       <main>

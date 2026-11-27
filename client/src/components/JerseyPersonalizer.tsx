@@ -1,6 +1,7 @@
 import { useT } from "@/i18n";
 import { Product } from "@/data/catalog";
-import { useFormatPrice } from "@/lib/currency";
+import { useFormatPrice, useShopRate } from "@/lib/currency";
+import { namesetAddonIdr, patchAddonIdr } from "@shared/pricing";
 import { trpc } from "@/lib/trpc";
 import { AddOnPicker, type CatalogAddOn } from "./AddOnPicker";
 import { FontReferenceUpload, type UploadedFontReference } from "./FontReferenceUpload";
@@ -38,7 +39,10 @@ export function JerseyPersonalizer({
 }: JerseyPersonalizerProps) {
   const t = useT();
   const formatPrice = useFormatPrice();
-  const defaultNamesetPrice = product.namesetPrice ?? 75000;
+  // Add-ons cost the same everywhere: nameset +$10, patch +$20 at today's rate.
+  const shopRate = useShopRate();
+  const defaultNamesetPrice = namesetAddonIdr(shopRate);
+  const patchPrice = patchAddonIdr(shopRate);
   const defaultPatchSku = product.defaultPatchSku ?? "";
 
   const [activeView, setActiveView] = useState<number | "back">("back");
@@ -64,8 +68,8 @@ export function JerseyPersonalizer({
   const isCustomNameset = enableNameset && namesetMode === "custom";
   const isReadyNameset = enableNameset && namesetMode === "ready";
   const namesetCost =
-    isCustomNameset && playerName.trim() ? defaultNamesetPrice : isReadyNameset && readyNameset ? readyNameset.price : 0;
-  const patchCost = selectedPatch ? selectedPatch.price : 0;
+    isCustomNameset && playerName.trim() ? defaultNamesetPrice : isReadyNameset && readyNameset ? defaultNamesetPrice : 0;
+  const patchCost = selectedPatch ? patchPrice : 0;
   const totalPrice = product.price + namesetCost + patchCost;
 
   // What is still missing before the shirt can go in the bag.
@@ -114,13 +118,13 @@ export function JerseyPersonalizer({
         mode: "ready",
         name: readyNameset.name,
         number: "",
-        price: readyNameset.price,
+        price: defaultNamesetPrice,
         sku: readyNameset.sku,
       };
     }
 
     if (selectedPatch) {
-      customization.patch = { name: selectedPatch.name, sku: selectedPatch.sku, price: selectedPatch.price };
+      customization.patch = { name: selectedPatch.name, sku: selectedPatch.sku, price: patchPrice };
     }
 
     if (itemNote.trim()) {

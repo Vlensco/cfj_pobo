@@ -1,10 +1,17 @@
 import { isAddOnProduct } from "./sizes";
 
 /**
- * Shop price list. Prices are set in US dollars and stored as rupiah at a fixed shop rate, so a
- * shirt is always exactly $50 for visitors paying in dollars and Rp800.000 in Indonesia.
+ * Shop price list. Prices are set in US dollars; rupiah prices follow the market. The server reads
+ * the USD→IDR rate every 30 minutes (Wise first, public rate feeds as fallback) and hands the same
+ * rate to the storefront, so the price shown is the price charged. Dollar visitors always pay
+ * exactly $50; Indonesian visitors pay $50 at today's rate (e.g. Rp917.500 at 18.350).
  */
-export const SHOP_IDR_PER_USD = 16000;
+
+/** Used only until the first live rate has loaded (or when every rate source is down). */
+export const FALLBACK_IDR_PER_USD = 18000;
+
+/** Rates are rounded to Rp50 so prices are tidy (18.350 → $50 = Rp917.500) and convert back to whole dollars. */
+export const roundShopRate = (idrPerUsd: number) => Math.max(50, Math.round(idrPerUsd / 50) * 50);
 
 export const PRICES_USD = {
   /** Every shirt (and any other garment or accessory). */
@@ -17,11 +24,11 @@ export const PRICES_USD = {
 
 export type PricedKind = keyof typeof PRICES_USD;
 
-export const usdToIdr = (usd: number) => Math.round(usd * SHOP_IDR_PER_USD);
-export const idrToUsd = (idr: number) => Math.round((idr / SHOP_IDR_PER_USD) * 100) / 100;
+export const usdToIdr = (usd: number, idrPerUsd: number) => Math.round(usd * idrPerUsd);
+export const idrToUsd = (idr: number, idrPerUsd: number) => Math.round((idr / idrPerUsd) * 100) / 100;
 
-export const PATCH_ADDON_IDR = usdToIdr(PRICES_USD.patch);
-export const NAMESET_ADDON_IDR = usdToIdr(PRICES_USD.nameset);
+export const patchAddonIdr = (idrPerUsd: number) => usdToIdr(PRICES_USD.patch, idrPerUsd);
+export const namesetAddonIdr = (idrPerUsd: number) => usdToIdr(PRICES_USD.nameset, idrPerUsd);
 
 type ProductLike = { name?: string | null; tags?: string | null };
 
@@ -33,13 +40,15 @@ export function productKind(product: ProductLike): PricedKind {
 }
 
 /** The price of one product in rupiah, without add-ons. */
-export const productPriceIdr = (product: ProductLike) => usdToIdr(PRICES_USD[productKind(product)]);
+export const productPriceIdr = (product: ProductLike, idrPerUsd: number) => usdToIdr(PRICES_USD[productKind(product)], idrPerUsd);
 
 type CustomizationLike = { nameset?: unknown; patch?: unknown } | null | undefined;
 
 /** One product with its nameset and patch add-ons. */
-export const unitPriceIdr = (product: ProductLike, customization?: CustomizationLike) =>
-  productPriceIdr(product) + (customization?.nameset ? NAMESET_ADDON_IDR : 0) + (customization?.patch ? PATCH_ADDON_IDR : 0);
+export const unitPriceIdr = (product: ProductLike, customization: CustomizationLike, idrPerUsd: number) =>
+  productPriceIdr(product, idrPerUsd) +
+  (customization?.nameset ? namesetAddonIdr(idrPerUsd) : 0) +
+  (customization?.patch ? patchAddonIdr(idrPerUsd) : 0);
 
 // -------------------------------------------------------------
 // Volume discount ("more orders? more discount", no code needed)

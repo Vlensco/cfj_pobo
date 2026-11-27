@@ -5,6 +5,7 @@ import { createExpressApp } from "./app";
 import { startWisePaymentSync } from "../modules/payments/wiseSync";
 import { startMidtransPaymentSync } from "../modules/payments/midtransSync";
 import { startPaymentExpiry } from "../modules/orders/orderPayments";
+import { startShopRateUpdates } from "../modules/payments/shopRate";
 import { serveStatic, setupVite } from "./vite";
 
 function isPortAvailable(port: number): Promise<boolean> {
@@ -39,6 +40,7 @@ async function startServer() {
   startWisePaymentSync();
   startMidtransPaymentSync();
   startPaymentExpiry();
+  startShopRateUpdates();
 }
 
 startServer().catch(console.error);

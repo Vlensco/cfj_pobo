@@ -1,5 +1,5 @@
 import { BASE_CURRENCY, DEFAULT_REGION, STORE_REGIONS, findRegion, regionForCountry, type StoreRegion } from "@shared/regions";
-import { idrToUsd } from "@shared/pricing";
+import { FALLBACK_IDR_PER_USD, idrToUsd } from "@shared/pricing";
 import { useCallback, useSyncExternalStore } from "react";
 
 /** Approximate IDR per dollar from the region list, for converting before live rates load. */
@@ -16,6 +16,8 @@ type CurrencyState = {
   isManual: boolean;
   /** Live rates (currency units per rupiah) from the server, when available. */
   unitsPerIdr: Record<string, number>;
+  /** The shop's USD→IDR rate from the server: rupiah prices are the dollar prices at this rate. */
+  idrPerUsd: number;
 };
 
 // v2: earlier versions saved a region that never affected prices, so those values are ignored.
@@ -81,6 +83,7 @@ let state: CurrencyState = {
   region: savedRegion ?? DEFAULT_REGION,
   isManual: Boolean(savedRegion),
   unitsPerIdr: {},
+  idrPerUsd: FALLBACK_IDR_PER_USD,
 };
 const listeners = new Set<() => void>();
 
@@ -129,18 +132,31 @@ export function applyDetectedCountry(countryCode: string | null | undefined) {
   if (region && region.code !== state.region.code) setState({ region });
 }
 
-export function applyLiveRates(unitsPerIdr: Record<string, number>) {
-  if (Object.keys(unitsPerIdr).length > 0) setState({ unitsPerIdr });
+export function applyLiveRates(unitsPerIdr: Record<string, number>, idrPerUsd?: number) {
+  const next: Partial<CurrencyState> = {};
+  if (Object.keys(unitsPerIdr).length > 0) next.unitsPerIdr = unitsPerIdr;
+  if (idrPerUsd && idrPerUsd > 0 && idrPerUsd !== state.idrPerUsd) next.idrPerUsd = idrPerUsd;
+  if (Object.keys(next).length > 0) setState(next);
+}
+
+/** The shop's current USD→IDR rate, for pricing products and the bag. */
+export function useShopRate(): number {
+  return useSyncExternalStore(subscribe, getState, getState).idrPerUsd;
 }
 
 /** Formats an IDR amount in the given region's currency. */
-export function formatInRegion(amountIdr: number, region: StoreRegion, unitsPerIdr: Record<string, number> = {}) {
+export function formatInRegion(
+  amountIdr: number,
+  region: StoreRegion,
+  unitsPerIdr: Record<string, number> = {},
+  idrPerUsd: number = state.idrPerUsd
+) {
   const isBase = region.currency === BASE_CURRENCY;
   return new Intl.NumberFormat(isBase ? "id-ID" : "en-US", {
     style: "currency",
     currency: region.currency,
     maximumFractionDigits: ZERO_DECIMAL_CURRENCIES.has(region.currency) ? 0 : 2,
-  }).format(isBase ? amountIdr : idrToUsd(amountIdr) * unitsPerUsd(region, unitsPerIdr));
+  }).format(isBase ? amountIdr : idrToUsd(amountIdr, idrPerUsd) * unitsPerUsd(region, unitsPerIdr));
 }
 
 /**
@@ -156,15 +172,28 @@ function unitsPerUsd(region: StoreRegion, unitsPerIdr: Record<string, number>): 
 }
 
 /** Formats an IDR amount in any currency (e.g. the one a Wise transfer is made in), as an estimate. */
-export function formatInCurrency(amountIdr: number, currency: string, unitsPerIdr: Record<string, number> = {}) {
+export function formatInCurrency(
+  amountIdr: number,
+  currency: string,
+  unitsPerIdr: Record<string, number> = {},
+  idrPerUsd: number = state.idrPerUsd
+) {
   const region = STORE_REGIONS.find(candidate => candidate.currency === currency);
-  if (!region && !unitsPerIdr[currency]) return formatInRegion(amountIdr, DEFAULT_REGION);
-  return formatInRegion(amountIdr, region ?? { ...DEFAULT_REGION, currency, fallbackIdrPerUnit: 1 / unitsPerIdr[currency] }, unitsPerIdr);
+  if (!region && !unitsPerIdr[currency]) return formatInRegion(amountIdr, DEFAULT_REGION, unitsPerIdr, idrPerUsd);
+  return formatInRegion(
+    amountIdr,
+    region ?? { ...DEFAULT_REGION, currency, fallbackIdrPerUnit: 1 / unitsPerIdr[currency] },
+    unitsPerIdr,
+    idrPerUsd
+  );
 }
 
 export function useFormatInCurrency() {
-  const { unitsPerIdr } = useSyncExternalStore(subscribe, getState, getState);
-  return useCallback((amountIdr: number, currency: string) => formatInCurrency(amountIdr, currency, unitsPerIdr), [unitsPerIdr]);
+  const { unitsPerIdr, idrPerUsd } = useSyncExternalStore(subscribe, getState, getState);
+  return useCallback(
+    (amountIdr: number, currency: string) => formatInCurrency(amountIdr, currency, unitsPerIdr, idrPerUsd),
+    [unitsPerIdr, idrPerUsd]
+  );
 }
 
 export function useRegion() {
@@ -174,6 +203,9 @@ export function useRegion() {
 
 /** Price formatter for storefront components: converts IDR amounts into the visitor's display currency. */
 export function useFormatPrice() {
-  const { region, unitsPerIdr } = useSyncExternalStore(subscribe, getState, getState);
-  return useCallback((amountIdr: number) => formatInRegion(amountIdr, region, unitsPerIdr), [region, unitsPerIdr]);
+  const { region, unitsPerIdr, idrPerUsd } = useSyncExternalStore(subscribe, getState, getState);
+  return useCallback(
+    (amountIdr: number) => formatInRegion(amountIdr, region, unitsPerIdr, idrPerUsd),
+    [region, unitsPerIdr, idrPerUsd]
+  );
 }

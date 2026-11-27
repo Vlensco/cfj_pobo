@@ -1,4 +1,4 @@
-import { NAMESET_ADDON_IDR } from "./pricing";
+import { FALLBACK_IDR_PER_USD, namesetAddonIdr } from "./pricing";
 
 /** Largest font reference a customer may attach to a custom nameset. */
 export const FONT_REFERENCE_MAX_BYTES = 5 * 1024 * 1024;
@@ -49,7 +49,8 @@ export interface ProductCustomizationMeta {
 
 export function parseProductCustomizationMeta(tags?: string | null): ProductCustomizationMeta {
   // Every nameset costs the same flat add-on price; an old "nameset:<price>" tag no longer changes it.
-  const namesetPrice = NAMESET_ADDON_IDR;
+  // The storefront reprices this with today's rate (see withShopPrices in client/src/data/catalog.ts).
+  const namesetPrice = namesetAddonIdr(FALLBACK_IDR_PER_USD);
   if (!tags) {
     return { hasNameset: true, namesetPrice, patchSku: "" };
   }

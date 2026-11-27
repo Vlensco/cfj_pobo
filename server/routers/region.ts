@@ -2,6 +2,7 @@ import type { Request } from "express";
 import { SUPPORTED_CURRENCIES } from "../../shared/regions";
 import { publicProcedure, router } from "../_core/trpc";
 import { getCurrencyUnitsPerIdr } from "../modules/payments/exchangeRate";
+import { getShopIdrPerUsd } from "../modules/payments/shopRate";
 
 /** Headers set by the hosting edge with the visitor's country (Vercel, Cloudflare). */
 const COUNTRY_HEADERS = ["x-vercel-ip-country", "cf-ipcountry"];
@@ -26,6 +27,7 @@ export const regionRouter = router({
       const rate = allRates?.[currency];
       if (typeof rate === "number" && rate > 0) rates[currency] = rate;
     }
-    return { country: readVisitorCountry(ctx.req), rates };
+    // idrPerUsd: the rate shop prices are in rupiah right now, the same one checkout charges with.
+    return { country: readVisitorCountry(ctx.req), rates, idrPerUsd: getShopIdrPerUsd() };
   }),
 });

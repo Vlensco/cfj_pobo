@@ -11,12 +11,16 @@ import { toast } from "sonner";
  * when available, otherwise the browser's time zone. A manual choice always wins.
  */
 function useRegionAutoDetect() {
-  const regionQuery = trpc.region.current.useQuery(undefined, { staleTime: Infinity, retry: false });
+  const regionQuery = trpc.region.current.useQuery(undefined, {
+    staleTime: 30 * 60 * 1000,
+    refetchInterval: 30 * 60 * 1000,
+    retry: false,
+  });
   const { data, isFetched } = regionQuery;
 
   useEffect(() => {
     if (!isFetched) return;
-    if (data) applyLiveRates(data.rates);
+    if (data) applyLiveRates(data.rates, data.idrPerUsd);
     applyDetectedCountry(data?.country ?? detectBrowserCountry());
   }, [data, isFetched]);
 }

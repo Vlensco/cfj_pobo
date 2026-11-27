@@ -38,12 +38,12 @@ describe("paid online orders", () => {
 
 describe("order request pricing", () => {
   it("uses server-authoritative IDR pricing for a customer request", () => {
-    const [line] = buildOrderRequestLines([{ productId: "junction-ls", quantity: 2, color: "Ink", size: "M" }]);
+    const [line] = buildOrderRequestLines([{ productId: "junction-ls", quantity: 2, color: "Ink", size: "M" }], 16000);
     expect(line).toMatchObject({ name: "Junction Long Sleeve", unitAmount: 800000, lineTotal: 1600000 });
   });
 
   it("takes the volume discount off the amount to pay", () => {
-    const lines = buildOrderRequestLines([{ productId: "junction-ls", quantity: 2, color: "Ink", size: "M" }]);
+    const lines = buildOrderRequestLines([{ productId: "junction-ls", quantity: 2, color: "Ink", size: "M" }], 16000);
     // Two pieces: 20% off.
     expect(sumOrderLines(lines)).toBe(1280000);
   });
@@ -67,7 +67,7 @@ describe("order request pricing", () => {
           patch: { sku: patch.sku, name: "Free patch", price: 0 },
         },
       },
-    ]);
+    ], 16000);
     // Shirt $50 + nameset $10 + patch $20.
     expect(line.customization?.nameset).toMatchObject({ mode: "custom", price: 160000, fontReference: FONT_REFERENCE });
     expect(line.customization?.patch).toMatchObject({ sku: patch.sku, name: patch.name, price: 320000 });
@@ -92,7 +92,7 @@ describe("order request pricing", () => {
         size: "M",
         customization: { nameset: { mode: "ready", name: "", number: "", sku: ready.sku, price: 0 } },
       },
-    ]);
+    ], 16000);
     expect(line.customization?.nameset).toMatchObject({ mode: "ready", sku: ready.sku, name: ready.name, price: 160000 });
     expect(line.unitAmount).toBe(800000 + 160000);
   });

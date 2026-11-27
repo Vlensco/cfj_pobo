@@ -1,7 +1,8 @@
 import fs from "fs";
 import path from "path";
 import Papa from "papaparse";
-import { NAMESET_ADDON_IDR, PATCH_ADDON_IDR, productPriceIdr } from "../../../shared/pricing";
+import { namesetAddonIdr, patchAddonIdr, productPriceIdr } from "../../../shared/pricing";
+import { getShopIdrPerUsd } from "../payments/shopRate";
 
 export type CsvProductVariant = {
   productHandle: string;
@@ -181,8 +182,9 @@ function loadCsvCatalog(): CatalogCache {
 
   // Ensure every product has at least one variant and image
   Array.from(productsMap.values()).forEach(p => {
-    // One flat price per kind of product (shirt / patch / nameset), whatever the export said.
-    p.price = productPriceIdr({ name: p.title, tags: p.tags });
+    // One price per kind of product (shirt / patch / nameset), whatever the export said. This is the
+    // rate at load time; checkout and the storefront reprice with today's rate.
+    p.price = productPriceIdr({ name: p.title, tags: p.tags }, getShopIdrPerUsd());
     for (const variant of p.variants) {
       variant.price = String(p.price);
       variant.compareAtPrice = null;
@@ -270,14 +272,13 @@ export function getCsvProductWithDetails(handle: string): CsvProduct | null {
   return byHandle.get(handle) || null;
 }
 
-export function getCsvStoreProduct(id: string): { id: string; name: string; amount: number; tags: string | null } | null {
+export function getCsvStoreProduct(id: string): { id: string; name: string; tags: string | null } | null {
   const { byHandle } = loadCsvCatalog();
   const found = byHandle.get(id);
   if (!found) return null;
   return {
     id: found.handle,
     name: found.title,
-    amount: found.price,
     tags: found.tags,
   };
 }
@@ -330,7 +331,7 @@ function loadAddOns() {
       handle: product.handle,
       name: product.title,
       // The price added to a shirt: +$10 for a nameset, +$20 for a patch.
-      price: kind === "nameset" ? NAMESET_ADDON_IDR : PATCH_ADDON_IDR,
+      price: 0,
       image: product.primaryImage?.src || null,
     });
   }
@@ -347,7 +348,11 @@ export function listCatalogAddOns(options: { kind: AddOnKind; search?: string; l
       (!search || addOn.name.toLowerCase().includes(search) || addOn.sku.toLowerCase().includes(search))
   );
   const offset = options.offset ?? 0;
-  return { total: matching.length, items: matching.slice(offset, offset + (options.limit ?? 30)) };
+  const idrPerUsd = getShopIdrPerUsd();
+  const items = matching
+    .slice(offset, offset + (options.limit ?? 30))
+    .map(addOn => ({ ...addOn, price: addOn.kind === "nameset" ? namesetAddonIdr(idrPerUsd) : patchAddonIdr(idrPerUsd) }));
+  return { total: matching.length, items };
 }
 
 export function findCatalogAddOn(sku: string, kind: AddOnKind): CatalogAddOn | null {

@@ -1,8 +1,9 @@
+import { useShopRate } from "@/lib/currency";
 import { useT } from "@/i18n";
 import { FadeIn, PageEntrance, StaggerContainer, StaggerItem } from "@/components/MotionReveal";
 import { PaginationControl } from "@/components/PaginationControl";
 import { ProductCard } from "@/components/ProductCard";
-import { dbProductToStoreProduct, productCatalog } from "@/data/catalog";
+import { dbProductToStoreProduct, productCatalog, withShopPrices } from "@/data/catalog";
 import { trpc } from "@/lib/trpc";
 import {
   applyCatalogPreferences,
@@ -43,12 +44,11 @@ export default function Shop() {
     setPage(1);
   };
 
+  const shopRate = useShopRate();
   const allProducts = useMemo(() => {
-    if (catalogQuery.data?.products?.length) {
-      return catalogQuery.data.products.map(dbProductToStoreProduct);
-    }
-    return productCatalog;
-  }, [catalogQuery.data?.products]);
+    const list = catalogQuery.data?.products?.length ? catalogQuery.data.products.map(dbProductToStoreProduct) : productCatalog;
+    return withShopPrices(list, shopRate);
+  }, [catalogQuery.data?.products, shopRate]);
 
   const products = useMemo(() => applyCatalogPreferences(allProducts, preferences), [allProducts, preferences]);
   const totalPages = Math.max(1, Math.ceil(products.length / pageSize));

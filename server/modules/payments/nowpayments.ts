@@ -11,6 +11,8 @@ const BASE_URL = isSandbox ? "https://api-sandbox.nowpayments.io/v1" : "https://
 
 export interface CreateCryptoInvoiceParams {
   amount: number; // in IDR
+  /** The USD→IDR rate the amount was priced with. */
+  idrPerUsd: number;
   orderId: string;
   orderDescription: string;
   customerEmail?: string;
@@ -33,6 +35,7 @@ type CryptoInvoice = {
  */
 export async function createCryptoInvoice({
   amount,
+  idrPerUsd,
   orderId,
   orderDescription,
   successUrl,
@@ -43,7 +46,7 @@ export async function createCryptoInvoice({
 
   try {
     // NOWPayments prices the invoice in USD; the shop price list is in dollars too.
-    const usdAmount = idrToUsd(amount); // Prices are set in dollars at the fixed shop rate.
+    const usdAmount = idrToUsd(amount, idrPerUsd); // The rate the cart was priced with.
 
     const response = await axios.post<CryptoInvoice>(
       `${BASE_URL}/invoice`,

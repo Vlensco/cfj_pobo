@@ -52,8 +52,8 @@ export function absoluteUrl(pathOrUrl: string): string {
 // Product photos
 // -------------------------------------------------------------
 
-/** The product's first photo (admin-edited catalog first, then the CSV export), or null. */
-export async function productImageUrl(productId: string): Promise<string | null> {
+/** The product's first photo as stored (admin-edited catalog first, then the CSV export), or null. */
+export async function productImageSrc(productId: string): Promise<string | null> {
   try {
     const db = await getDb();
     if (db) {
@@ -63,12 +63,17 @@ export async function productImageUrl(productId: string): Promise<string | null>
         .where(eq(productImages.productHandle, productId))
         .orderBy(asc(productImages.position))
         .limit(1);
-      if (image?.src) return absoluteUrl(image.src);
+      if (image?.src) return image.src;
     }
   } catch {
     // Fall back to the CSV catalog below.
   }
-  const src = getCsvProductWithDetails(productId)?.primaryImage?.src;
+  return getCsvProductWithDetails(productId)?.primaryImage?.src || null;
+}
+
+/** The product's first photo as an absolute URL, or null. */
+export async function productImageUrl(productId: string): Promise<string | null> {
+  const src = await productImageSrc(productId);
   return src ? absoluteUrl(src) : null;
 }
 

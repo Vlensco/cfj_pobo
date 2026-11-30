@@ -142,7 +142,8 @@ export default function AdminOrders() {
   const utils = trpc.useUtils();
 
   const afterChange = (order: AdminOrder, message: string) => {
-    setSelected(order);
+    // Mutations return the bare row, so keep the photos the list already loaded for it.
+    setSelected(previous => ({ ...order, pieceImages: order.pieceImages ?? (previous?.id === order.id ? previous.pieceImages : undefined) }));
     utils.adminOrders.list.invalidate();
     utils.adminOrders.exportRows?.invalidate();
     toast.success(message);

@@ -5,6 +5,7 @@ import { orderRequestStatuses } from "../modules/orders/adminOrders";
 import { cancelOrder, markOrderPaidByAdmin, OrderPaymentError } from "../modules/orders/orderPayments";
 import { orderViews } from "../../shared/orderPayments";
 import { getStoreProduct } from "../modules/catalog/products";
+import { withPieceImages } from "../modules/orders/orderPieceImages";
 import { adminProcedure, router } from "../_core/trpc";
 
 type DateRange = { startDate: string; endDate: string };
@@ -87,7 +88,7 @@ export const adminOrderRouter = router({
     try {
       const result = await listOrderRequests(input);
       if (!result) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Order requests are unavailable." });
-      return result;
+      return { ...result, orders: await withPieceImages(result.orders) };
     } catch (error) {
       if (error instanceof TRPCError) throw error;
       console.warn("[AdminOrders] list query failed, returning an empty page:", error);

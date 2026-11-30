@@ -1,7 +1,7 @@
-import type { OrderRequestStatus } from "@shared/orderRequests";
+import type { OrderRequestStatus, PieceImages } from "@shared/orderRequests";
 import { paymentDueAt, readWiseOrderAmount, type PaymentStatus } from "@shared/orderPayments";
 
-export { parseRequestedPieces, type OrderRequestStatus, type RequestedPiece } from "@shared/orderRequests";
+export { parseRequestedPieces, type OrderRequestStatus, type PieceImages, type RequestedPiece } from "@shared/orderRequests";
 
 /** An order request row as shown in the admin dashboard. */
 export type AdminOrder = {
@@ -13,6 +13,8 @@ export type AdminOrder = {
   notes: string | null;
   /** JSON-serialised `RequestedPiece[]`. */
   items: string;
+  /** Photos per piece (shirt, patch, nameset), in the same order as `items`; only the list query sends them. */
+  pieceImages?: PieceImages[];
   subtotal: number;
   currency: string;
   status: OrderRequestStatus;

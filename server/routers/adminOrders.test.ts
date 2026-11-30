@@ -26,7 +26,12 @@ const adminContext = {
 } as any;
 describe("admin order procedures", () => {
   it("lists the requested view and product filters with the selected date window", async () => {
-    const page = { orders: [{ id: 1, reference: "TR-ONE" }], total: 1, page: 1, pageSize: 10, totalPages: 1 };
+    const order = {
+      id: 1,
+      reference: "TR-ONE",
+      items: JSON.stringify([{ productId: "junction-ls", name: "Junction Long Sleeve", quantity: 1, color: "Ink", size: "M" }]),
+    };
+    const page = { orders: [order], total: 1, page: 1, pageSize: 10, totalPages: 1 };
     mocks.listOrderRequests.mockResolvedValue(page);
     const input = {
       view: "to_ship" as const,
@@ -38,7 +43,8 @@ describe("admin order procedures", () => {
     };
     const result = await adminOrderRouter.createCaller(adminContext).list(input);
     expect(mocks.listOrderRequests).toHaveBeenCalledWith(input);
-    expect(result).toEqual(page);
+    // Each order comes back with a photo slot per piece; this one has no patch or nameset.
+    expect(result).toEqual({ ...page, orders: [{ ...order, pieceImages: [expect.objectContaining({ patch: null, nameset: null })] }] });
   });
   it("updates a request status and reports missing requests", async () => {
     mocks.updateOrderRequestStatus.mockResolvedValueOnce({ id: 1, status: "contacted" });

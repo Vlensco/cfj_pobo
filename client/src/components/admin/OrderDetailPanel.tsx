@@ -4,6 +4,8 @@ import {
   customerPaysLabel,
   parseRequestedPieces,
   paymentStatusOf,
+  type PieceImages,
+  type RequestedPiece,
   realEmail,
   timeLeftToPay,
   whatsappLink,
@@ -25,6 +27,50 @@ type Props = {
 
 const formatDateTime = (date: Date | string) =>
   new Date(date).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+
+type Photo = { key: string; src: string; label: string; detail?: string; main?: boolean };
+
+/** The shirt photo plus the patch and nameset going on it, each opening full size in a new tab. */
+function PiecePhotos({ piece, images }: { piece: RequestedPiece; images?: PieceImages }) {
+  if (!images) return null;
+  const { nameset, patch } = piece.customization ?? {};
+  const photos: Photo[] = [];
+  if (images.product) photos.push({ key: "product", src: images.product, label: piece.name, detail: `${piece.color} · ${piece.size}`, main: true });
+  if (patch && images.patch) photos.push({ key: "patch", src: images.patch, label: "Patch", detail: patch.name });
+  if (nameset && images.nameset) {
+    const isReady = nameset.mode === "ready";
+    photos.push({
+      key: "nameset",
+      src: images.nameset,
+      label: isReady ? "Nameset" : "Font ref",
+      detail: isReady ? nameset.name : `${nameset.name} #${nameset.number}`,
+    });
+  }
+  if (!photos.length) return null;
+
+  return (
+    <div className="piece-photos">
+      {photos.map(photo => (
+        <a
+          key={photo.key}
+          href={photo.src}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={`piece-photo${photo.main ? " is-main" : ""}`}
+          title={photo.detail ? `${photo.label}: ${photo.detail}` : photo.label}
+        >
+          <img src={photo.src} alt={photo.detail ? `${photo.label}: ${photo.detail}` : photo.label} loading="lazy" />
+          {!photo.main && (
+            <em>
+              {photo.label}
+              {photo.detail && <i>{photo.detail}</i>}
+            </em>
+          )}
+        </a>
+      ))}
+    </div>
+  );
+}
 
 /** Side panel with the selected order's payment, customer, pieces, note, and shipping editor. */
 export function OrderDetailPanel({ order, isSaving, readOnly, onClose, onSave, onMarkPaid, onCancel }: Props) {
@@ -126,19 +172,22 @@ export function OrderDetailPanel({ order, isSaving, readOnly, onClose, onSave, o
       <div className="detail-section">
         <p className="detail-label">Pieces</p>
         {parseRequestedPieces(order.items).map((piece, index) => (
-          <div className="requested-piece" key={`${piece.productId}-${piece.color}-${piece.size}-${index}`}>
-            <div className="requested-piece-info">
-              <span>
-                <strong>
-                  {piece.quantity}× {piece.name}
-                </strong>
-                <small>
-                  {piece.color} · {piece.size}
-                </small>
-              </span>
-              <CustomizationBadges customization={piece.customization} />
+          <div className="requested-piece-block" key={`${piece.productId}-${piece.color}-${piece.size}-${index}`}>
+            <div className="requested-piece">
+              <div className="requested-piece-info">
+                <span>
+                  <strong>
+                    {piece.quantity}× {piece.name}
+                  </strong>
+                  <small>
+                    {piece.color} · {piece.size}
+                  </small>
+                </span>
+                <CustomizationBadges customization={piece.customization} />
+              </div>
+              <b>{formatPrice(piece.lineTotal)}</b>
             </div>
-            <b>{formatPrice(piece.lineTotal)}</b>
+            <PiecePhotos piece={piece} images={order.pieceImages?.[index]} />
           </div>
         ))}
         <div className="detail-total">

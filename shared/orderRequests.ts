@@ -15,6 +15,14 @@ export type RequestedPiece = {
   customization?: ItemCustomization | null;
 };
 
+/** Photos of one ordered piece for the admin dashboard: the shirt and any add-ons on it. */
+export type PieceImages = {
+  product: string | null;
+  patch: string | null;
+  /** The ready-made nameset's photo, or the lettering picture a customer uploaded for a custom one. */
+  nameset: string | null;
+};
+
 /** Parses the stored `items` JSON, tolerating malformed or legacy rows. */
 export function parseRequestedPieces(serialized: string): RequestedPiece[] {
   try {

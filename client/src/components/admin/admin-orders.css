@@ -79,8 +79,166 @@
   color: #60625d;
   overflow-wrap: anywhere;
 }
-.piece-photo:hover img {
+.piece-photo {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: zoom-in;
+}
+.piece-photo:hover img,
+.piece-photo:focus-visible img {
   border-color: currentColor;
+}
+.piece-photo:focus-visible {
+  outline: none;
+}
+
+/* ---- Photo lightbox: enlarge on the same page, zoom and pan ---- */
+.photo-lightbox-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  background: rgba(12, 12, 11, 0.94);
+}
+.photo-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 10001;
+  display: flex;
+  flex-direction: column;
+  color: #f4f3ef;
+  background: rgba(12, 12, 11, 0.94);
+  outline: none;
+}
+.photo-lightbox-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  background: rgba(12, 12, 11, 0.6);
+}
+.photo-lightbox-title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.photo-lightbox-title small {
+  font-size: 11px;
+  font-weight: 400;
+  opacity: 0.75;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.photo-lightbox-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.photo-lightbox-tools output {
+  min-width: 46px;
+  text-align: center;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.photo-lightbox-tools button,
+.photo-lightbox-nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid rgba(244, 243, 239, 0.25);
+  border-radius: 999px;
+  background: rgba(12, 12, 11, 0.5);
+  color: inherit;
+  cursor: pointer;
+}
+.photo-lightbox-tools button:hover:not(:disabled),
+.photo-lightbox-nav:hover {
+  background: rgba(244, 243, 239, 0.16);
+}
+.photo-lightbox-tools button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.photo-lightbox-tools .photo-lightbox-close {
+  margin-left: 6px;
+}
+.photo-lightbox-stage {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 16px;
+  cursor: zoom-in;
+  touch-action: none;
+  user-select: none;
+}
+.photo-lightbox-stage.is-zoomed {
+  cursor: grab;
+}
+.photo-lightbox-stage.is-zoomed:active {
+  cursor: grabbing;
+}
+.photo-lightbox-stage img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: 6px;
+  /* Transparent PNGs (patch logos) stay readable on the dark backdrop. */
+  background: #f4f3ef;
+  transition: transform 0.12s ease-out;
+  will-change: transform;
+}
+.photo-lightbox-stage.is-dragging img {
+  transition: none;
+}
+.photo-lightbox-nav {
+  position: absolute;
+  top: 50%;
+  width: 44px;
+  height: 44px;
+  transform: translateY(-50%);
+}
+.photo-lightbox-nav.is-prev {
+  left: 16px;
+}
+.photo-lightbox-nav.is-next {
+  right: 16px;
+}
+.photo-lightbox-count,
+.photo-lightbox-hint {
+  margin: 0;
+  text-align: center;
+  font-size: 11px;
+  opacity: 0.7;
+}
+.photo-lightbox-count {
+  position: absolute;
+  bottom: 34px;
+  left: 0;
+  right: 0;
+}
+.photo-lightbox-hint {
+  padding: 8px 16px 12px;
+}
+@media (max-width: 640px) {
+  .photo-lightbox-hint {
+    display: none;
+  }
+  .photo-lightbox-count {
+    bottom: 12px;
+  }
 }
 
 /* ---- Shipping editor ---- */

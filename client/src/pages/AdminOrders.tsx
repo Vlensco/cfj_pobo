@@ -72,7 +72,8 @@ const previewOrder: AdminOrder = {
   phone: "+628129876543",
   notes: "Please contact after 5pm.",
   items:
-    '[{"productId":"junction-ls","name":"Junction Long Sleeve","quantity":1,"color":"Ink","size":"M","unitAmount":1888000,"lineTotal":1888000}]',
+    '[{"productId":"junction-ls","name":"Junction Long Sleeve","quantity":1,"color":"Ink","size":"M","unitAmount":1888000,"lineTotal":1888000,"customization":{"nameset":{"mode":"custom","name":"FRANSCO","number":"7","price":160000},"patch":{"name":"Premier League Badge","sku":"PL-BADGE-26","price":320000}}}]',
+  pieceImages: [{ product: "/cfj_90s_study.jpg", patch: "/cfj-logo.png", nameset: "/cfj_70s_study.jpg" }],
   subtotal: 1888000,
   currency: "IDR",
   status: "new",

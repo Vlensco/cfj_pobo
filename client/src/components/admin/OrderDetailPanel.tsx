@@ -13,7 +13,9 @@ import {
 import { formatPrice } from "@/lib/money";
 import { PAYMENT_STATUS_LABELS, paymentDueAt, paymentMethodLabel } from "@shared/orderPayments";
 import { Ban, CheckCircle2, ExternalLink, Mail, MessageCircle, PackageOpen, Phone, X } from "lucide-react";
+import { useState } from "react";
 import { OrderShippingForm, type ShippingUpdate } from "./OrderShippingForm";
+import { PhotoLightbox } from "./PhotoLightbox";
 
 type Props = {
   order: AdminOrder | null;
@@ -30,8 +32,9 @@ const formatDateTime = (date: Date | string) =>
 
 type Photo = { key: string; src: string; label: string; detail?: string; main?: boolean };
 
-/** The shirt photo plus the patch and nameset going on it, each opening full size in a new tab. */
+/** The shirt photo plus the patch and nameset going on it; a click enlarges one in a zoomable viewer. */
 function PiecePhotos({ piece, images }: { piece: RequestedPiece; images?: PieceImages }) {
+  const [openIndex, setOpenIndex] = useState<number | null>(null);
   if (!images) return null;
   const { nameset, patch } = piece.customization ?? {};
   const photos: Photo[] = [];
@@ -50,14 +53,13 @@ function PiecePhotos({ piece, images }: { piece: RequestedPiece; images?: PieceI
 
   return (
     <div className="piece-photos">
-      {photos.map(photo => (
-        <a
+      {photos.map((photo, photoIndex) => (
+        <button
+          type="button"
           key={photo.key}
-          href={photo.src}
-          target="_blank"
-          rel="noopener noreferrer"
+          onClick={() => setOpenIndex(photoIndex)}
           className={`piece-photo${photo.main ? " is-main" : ""}`}
-          title={photo.detail ? `${photo.label}: ${photo.detail}` : photo.label}
+          title={`Enlarge ${photo.detail ? `${photo.label}: ${photo.detail}` : photo.label}`}
         >
           <img src={photo.src} alt={photo.detail ? `${photo.label}: ${photo.detail}` : photo.label} loading="lazy" />
           {!photo.main && (
@@ -66,8 +68,9 @@ function PiecePhotos({ piece, images }: { piece: RequestedPiece; images?: PieceI
               {photo.detail && <i>{photo.detail}</i>}
             </em>
           )}
-        </a>
+        </button>
       ))}
+      <PhotoLightbox photos={photos} index={openIndex} onIndexChange={setOpenIndex} />
     </div>
   );
 }

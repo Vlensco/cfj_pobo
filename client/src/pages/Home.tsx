@@ -1,12 +1,9 @@
-import { useShopRate } from "@/lib/currency";
 import { useT } from "@/i18n";
 import { FadeIn, PageEntrance, StaggerContainer, StaggerItem } from "@/components/MotionReveal";
 import { ProductCard } from "@/components/ProductCard";
-import { collections, dbProductToStoreProduct, productCatalog, withShopPrices } from "@/data/catalog";
-import { isAddOn } from "@/lib/catalogFilters";
-import { trpc } from "@/lib/trpc";
+import { collections } from "@/data/catalog";
+import { useFeaturedShirts } from "@/hooks/useFeaturedShirts";
 import { ArrowDownRight, ArrowUpRight, Sparkle } from "lucide-react";
-import { useMemo } from "react";
 import { Link } from "wouter";
 
 const HalfwayLine = () => (
@@ -17,24 +14,8 @@ const HalfwayLine = () => (
 
 export default function Home() {
   const t = useT();
-  // The newest products are often patches and namesets, so fetch enough to find three shirts.
-  const catalogQuery = trpc.adminProducts.list.useQuery({ pageSize: 60 });
-  const shopRate = useShopRate();
-  const featuredProducts = useMemo(() => {
-    const items = (catalogQuery.data?.products ?? []).map(dbProductToStoreProduct);
-    const seen = new Set<string>();
-    const shirts: typeof items = [];
-    for (const item of items) {
-      const coreName = item.name.replace(/\(.*?\)/g, "").trim().toLowerCase();
-      // Same add-on rule as the Shop page: patches and namesets are never featured.
-      if (!seen.has(coreName) && !isAddOn(item)) {
-        seen.add(coreName);
-        shirts.push(item);
-        if (shirts.length >= 3) break;
-      }
-    }
-    return withShopPrices(shirts.length ? shirts : productCatalog.slice(0, 3), shopRate);
-  }, [catalogQuery.data?.products, shopRate]);
+  // Real catalog shirts only: placeholders while they load, never the template products.
+  const { shirts: featuredProducts, isLoading } = useFeaturedShirts(3);
   return (
     <PageEntrance>
       <main>
@@ -99,9 +80,11 @@ export default function Home() {
             </div>
           </FadeIn>
           <div className="catalog-grid">
-            {featuredProducts.map((product, index) => (
-              <ProductCard key={product.id} product={product} priority={index === 0} />
-            ))}
+            {isLoading
+              ? [0, 1, 2].map(index => <div key={index} className="product-card-placeholder" aria-hidden="true" />)
+              : featuredProducts.map((product, index) => (
+                  <ProductCard key={product.id} product={product} priority={index === 0} />
+                ))}
           </div>
         </section>
 

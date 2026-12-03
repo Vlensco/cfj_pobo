@@ -1,7 +1,8 @@
+import { useFeaturedShirts } from "@/hooks/useFeaturedShirts";
 import { useT } from "@/i18n";
 import { FadeIn, PageEntrance, StaggerContainer, StaggerItem } from "@/components/MotionReveal";
 import { ArrowUpRight, BookOpen, Calendar, Clock, Filter, Sparkles, Tag, X } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Link } from "wouter";
 
@@ -13,7 +14,8 @@ interface Article {
   category: "Field Notes" | "Fabric Studies" | "Culture" | "Lookbooks";
   readTime: string;
   date: string;
-  image: string;
+  /** Left out to show a shirt from the live catalog instead. */
+  image?: string;
   excerpt: string;
   content: string[];
 }
@@ -33,59 +35,56 @@ const ARTICLES: Article[] = [
     content: [
       "It begins two hours before kickoff. The light begins to tilt behind the brutalist concrete tiers of the north stand, casting long diagonal shadows across the wet tarmac.",
       "In terrace culture, clothing was never about performance in the athletic sense. It was about performance in the sociological sense—a uniform that identified you to those in the know, while remaining completely invisible to authority and broadcast cameras.",
-      "Our Drop 01 takes that exact tension as its thesis: high-density loopback cotton, dropped shoulder geometry, and subtle stitching that references archival warm-ups without needing to stamp a corporate sponsor across the chest.",
-      "When you step through the iron turnstile, the transition from cold city street to glowing green pitch is a sensory reset. We make garments for that exact threshold.",
+      "That is why our archive is built around classic shirts: the kits people actually wore on those steps, brought back brand new so they can make the walk again.",
+      "When you step through the iron turnstile, the transition from cold city street to glowing green pitch is a sensory reset. The shirts in our archive were made for that exact threshold.",
     ],
   },
   {
     id: "art-2",
-    slug: "heavyweights-and-high-collars",
-    title: "Heavyweights & High Collars",
-    subtitle: "Archival studies of 1990s Italian training garments and structured knits.",
+    slug: "collars-crests-colourways",
+    title: "Collars, Crests & Colourways",
+    subtitle: "How to read a classic shirt, and how to pick the right one.",
     category: "Fabric Studies",
-    readTime: "6 min read",
+    readTime: "4 min read",
     date: "July 2026",
-    image: "/manus-storage/terrace-interval-v2_a26c6c2e.jpg",
     excerpt:
-      "Why 280gsm matters. Exploring the drape, structural integrity, and thermal comfort of vintage double-knit cotton jerseys.",
+      "The collar, the crest, the sponsor and the kit maker: every classic shirt tells you its season if you know where to look.",
     content: [
-      "Modern sportswear has chased synthetic lightness at the expense of presence. In the 1990s, training tops possessed a structural drape that held its shape regardless of movement.",
-      "For the Interval Track Jacket and Junction Long Sleeve, we spent six months testing cotton-poly interlocking weaves that achieve 280gsm density. The result is a collar that stands firmly without collapsing and cuffs that retain memory over seasons of wash and wear.",
-      "Color grading was equally deliberate: deep pitch green, weathered ink charcoal, and natural chalk. Colors that look better under floodlights and rainy days than in sterile studio lighting.",
+      "Classic shirts are dated by their details. A wrap-over V-neck, a buttoned polo collar or a laced placket can place a shirt within a few seasons, long before you read the label.",
+      "The crest and the sponsor finish the story. Clubs redrew their badges and changed shirt sponsors often, so the pairing on the chest usually points to one or two seasons only.",
+      "Every shirt in our archive is a brand-new replica of the original, with the colours, crest and sponsor of its season. Sizing differs between shirts, so check the size guide on each product page before you order.",
     ],
   },
   {
     id: "art-3",
     slug: "the-geometry-of-floodlights",
     title: "The Geometry of Stadium Concrete",
-    subtitle: "How brutalist arena architecture directly inspired our seamlines and contour panels.",
+    subtitle: "How the concrete grounds of the 70s, 80s and 90s shaped the kits worn in them.",
     category: "Culture",
     readTime: "5 min read",
     date: "June 2026",
-    image: "/manus-storage/terrace-junction-v2_75e8572e.jpg",
     excerpt:
-      "Diagonal stairways, cantilevers, and raw concrete. How the physical forms of European grounds inform our garment construction.",
+      "Diagonal stairways, cantilevers, and raw concrete. How the grounds of European football echo in the shirts of the same era.",
     content: [
       "Stadiums are monuments of civic geometry. From San Siro's spiral towers to the cantilevered steel roofs of northern England, the architecture of football is bold, honest, and unadorned.",
-      "When drafting the pattern for the Junction Long Sleeve, we mirrored the diagonal shear lines of concrete stairways across the back yoke. It provides natural ergonomic freedom for the arms while creating a clean graphic break on the garment.",
-      "It is an homage to the grounds that raised us, translated not as a logo, but as architectural anatomy.",
+      "Many of the kits in our archive were designed in that same era: bold collars, geometric sleeve panels and shadow-striped fabrics that look as confident as the stands they were worn in.",
+      "Wearing one today is an homage to the grounds that raised us, and to the seasons we still talk about.",
     ],
   },
   {
     id: "art-4",
-    slug: "small-batch-ethos",
-    title: "The Small Batch Manifesto",
-    subtitle: "Why we limit every study to strictly numbered runs.",
+    slug: "your-name-on-the-back",
+    title: "Your Name on the Back",
+    subtitle: "Custom names, numbers and sleeve patches for classic shirts.",
     category: "Lookbooks",
     readTime: "3 min read",
     date: "May 2026",
-    image: "/manus-storage/terrace-archive-v2_c96921aa.jpg",
     excerpt:
-      "No overproduction, no seasonal clearance cycles. Why rarity and care define the future of independent apparel design.",
+      "A classic shirt becomes yours the moment a name goes on the back. Here is how namesets and sleeve patches work at CFJ.",
     content: [
-      "The traditional fashion calendar produces excess inventory designed to be discounted and discarded within four months. We reject that model.",
-      "Every Terrace piece is produced in small, numbered batches. We order only what we know will be worn and cherished. Once a study sells out, the pattern is archived into our design ledger.",
-      "This approach allows us to invest more in custom rib knits, double-needle stitching, and custom hardware that mass production cannot accommodate.",
+      "Choose a ready-made nameset of the player who made the shirt famous, or print your own name and number on the back.",
+      "For a custom nameset you can upload a picture of the lettering you want, so the print matches the era of the shirt.",
+      "Sleeve patches finish the look: the league or competition badges of that season, added to your shirt before it ships.",
     ],
   },
 ];
@@ -97,9 +96,17 @@ export default function Journal() {
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const [activeArticle, setActiveArticle] = useState<Article | null>(null);
   const [email, setEmail] = useState("");
+  // Articles without their own photo show real shirts from the catalog.
+  const { shirts } = useFeaturedShirts(3);
+  const articles = useMemo(() => {
+    let next = 0;
+    return ARTICLES.map(article =>
+      article.image ? article : { ...article, image: shirts[next++]?.image ?? "/cfj_90s_study.jpg" }
+    );
+  }, [shirts]);
 
   const filteredArticles =
-    selectedCategory === "All" ? ARTICLES : ARTICLES.filter(art => art.category === selectedCategory);
+    selectedCategory === "All" ? articles : articles.filter(art => art.category === selectedCategory);
 
   const handleSubscribe = (e: React.FormEvent) => {
     e.preventDefault();
@@ -147,22 +154,22 @@ export default function Journal() {
         {selectedCategory === "All" && (
           <section className="featured-article-section">
             <FadeIn>
-              <article className="featured-article-card" onClick={() => setActiveArticle(ARTICLES[0])}>
+              <article className="featured-article-card" onClick={() => setActiveArticle(articles[0])}>
                 <div className="featured-article-media">
-                  <img src={ARTICLES[0].image} alt={t(ARTICLES[0].title)} />
+                  <img src={articles[0].image} alt={t(articles[0].title)} />
                   <span className="featured-badge">{t("Featured Dispatch")}</span>
                 </div>
                 <div className="featured-article-body">
                   <div className="article-meta">
-                    <span className="article-cat">{t(ARTICLES[0].category)}</span>
+                    <span className="article-cat">{t(articles[0].category)}</span>
                     <span className="meta-dot">·</span>
-                    <span>{t(ARTICLES[0].readTime)}</span>
+                    <span>{t(articles[0].readTime)}</span>
                     <span className="meta-dot">·</span>
-                    <span>{t(ARTICLES[0].date)}</span>
+                    <span>{t(articles[0].date)}</span>
                   </div>
-                  <h2>{t(ARTICLES[0].title)}</h2>
-                  <p className="article-subtitle">{t(ARTICLES[0].subtitle)}</p>
-                  <p className="article-excerpt">{t(ARTICLES[0].excerpt)}</p>
+                  <h2>{t(articles[0].title)}</h2>
+                  <p className="article-subtitle">{t(articles[0].subtitle)}</p>
+                  <p className="article-excerpt">{t(articles[0].excerpt)}</p>
                   <button className="read-button">
                     {t("Read article")} <BookOpen size={15} />
                   </button>
@@ -260,7 +267,7 @@ export default function Journal() {
               <div className="modal-foot">
                 <p className="eyebrow">{t("Terrace Journal /")} {t(activeArticle.category)}</p>
                 <Link href="/shop" className="primary-button" onClick={() => setActiveArticle(null)}>
-                  {t("Shop Drop 01")} <ArrowUpRight size={16} />
+                  {t("Shop the archive")} <ArrowUpRight size={16} />
                 </Link>
               </div>
             </div>

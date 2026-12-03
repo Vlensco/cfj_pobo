@@ -1592,6 +1592,36 @@ textarea:focus-visible {
 .mosaic-card:hover .mosaic-media img {
   transform: scale(1.03);
 }
+a.mosaic-media {
+  display: block;
+}
+
+/* Loading placeholders for real catalog shirts (Home, Campaign) */
+.product-card-placeholder,
+.mosaic-placeholder .mosaic-media {
+  background: linear-gradient(100deg, #e4e5e0 30%, #eef0eb 50%, #e4e5e0 70%) 0 0 / 300% 100%;
+  animation: catalog-placeholder 1.4s ease-in-out infinite;
+}
+.product-card-placeholder {
+  aspect-ratio: 4/5;
+}
+.mosaic-placeholder {
+  min-height: 0;
+}
+@keyframes catalog-placeholder {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .product-card-placeholder,
+  .mosaic-placeholder .mosaic-media {
+    animation: none;
+  }
+}
 .mosaic-caption {
   position: absolute;
   bottom: 14px;

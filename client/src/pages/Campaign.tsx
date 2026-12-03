@@ -1,10 +1,15 @@
+import { useFeaturedShirts } from "@/hooks/useFeaturedShirts";
 import { useT } from "@/i18n";
+import { useFormatPrice } from "@/lib/currency";
 import { FadeIn, PageEntrance, StaggerContainer, StaggerItem } from "@/components/MotionReveal";
-import { ArrowLeft, ArrowUpRight, Compass, Eye, ShieldCheck, Sparkle } from "lucide-react";
+import { ArrowUpRight, PackageCheck, Shield, Shirt, Sparkle } from "lucide-react";
 import { Link } from "wouter";
 
 export default function Campaign() {
   const t = useT();
+  const formatPrice = useFormatPrice();
+  // The four newest shirts in the real catalog; the first and last cards are the large ones.
+  const { shirts, isLoading } = useFeaturedShirts(4);
   return (
     <PageEntrance>
       <main className="campaign-page">
@@ -47,7 +52,7 @@ export default function Campaign() {
                   {t("Most football apparel is made for the pitch or the broadcast. We wanted to design for what happens around it: the evening walk under train arches, the damp steps of the stadium concourse, the condensation on the floodlights.")}
                 </p>
                 <p>
-                  {t("No synthetic replica jerseys. No commercial sponsor emblems. Instead, we take the soft geometry, proportions, and heavy cotton weights of European terrace culture from the 1970s through the 1990s and recompose them for everyday life.")}
+                  {t("So every shirt in our archive is a classic kit brought back brand new: the colours, crests and sponsors of the season it was worn, from the 1970s to the 2000s, ready to make that walk again.")}
                 </p>
               </div>
             </div>
@@ -60,7 +65,7 @@ export default function Campaign() {
             <div className="section-head">
               <div>
                 <p className="eyebrow">{t("Visual Study / 001")}</p>
-                <h2>{t("The 90s Silhouette")}</h2>
+                <h2>{t("New in the Archive")}</h2>
               </div>
               <Link href="/shop" className="section-link">
                 {t("Shop the pieces")} <ArrowUpRight size={16} />
@@ -69,63 +74,29 @@ export default function Campaign() {
           </FadeIn>
 
           <div className="editorial-mosaic">
-            <FadeIn className="mosaic-card large" delay={0.1}>
-              <div className="mosaic-media">
-                <img src="/manus-storage/terrace-junction-v2_75e8572e.jpg" alt={t("Junction Long Sleeve")} />
-                <span className="mosaic-caption">{t("Study 01 / Junction Heavy Cotton")}</span>
-              </div>
-              <div className="mosaic-info">
-                <h3>{t("Junction Long Sleeve")}</h3>
-                <p>
-                  {t("Constructed with a dropped shoulder and structured 280gsm knit. Features contrast contour stitching reminiscent of 90s warm-up tops.")}
-                </p>
-                <Link href="/products/junction-long-sleeve" className="text-link">
-                  {t("View study")} <ArrowUpRight size={14} />
-                </Link>
-              </div>
-            </FadeIn>
-
-            <FadeIn className="mosaic-card" delay={0.2}>
-              <div className="mosaic-media">
-                <img src="/manus-storage/terrace-interval-v2_a26c6c2e.jpg" alt={t("Interval Track Jacket")} />
-                <span className="mosaic-caption">{t("Study 02 / Deep Pitch Green")}</span>
-              </div>
-              <div className="mosaic-info">
-                <h3>{t("Interval Track Jacket")}</h3>
-                <p>{t("Raglan sleeves with high funnel collar. Archival geometry for pre-match cold winds.")}</p>
-                <Link href="/products/interval-track-jacket" className="text-link">
-                  {t("View study")} <ArrowUpRight size={14} />
-                </Link>
-              </div>
-            </FadeIn>
-
-            <FadeIn className="mosaic-card" delay={0.15}>
-              <div className="mosaic-media">
-                <img src="/manus-storage/terrace-archive-v2_c96921aa.jpg" alt={t("Archive Knit Polo")} />
-                <span className="mosaic-caption">{t("Study 03 / Textured Cotton Knit")}</span>
-              </div>
-              <div className="mosaic-info">
-                <h3>{t("Archive Knit Polo")}</h3>
-                <p>{t("Open Johnny collar in contrast navy with subtle micro-waffle texture.")}</p>
-                <Link href="/products/archive-knit-polo" className="text-link">
-                  {t("View study")} <ArrowUpRight size={14} />
-                </Link>
-              </div>
-            </FadeIn>
-
-            <FadeIn className="mosaic-card large" delay={0.25}>
-              <div className="mosaic-media">
-                <img src="/manus-storage/terrace-cap-v2_3966becd.jpg" alt={t("Halfway Cap")} />
-                <span className="mosaic-caption">{t("Study 04 / Washed Heavy Twill")}</span>
-              </div>
-              <div className="mosaic-info">
-                <h3>{t("Halfway Cap")}</h3>
-                <p>{t("Unstructured 6-panel silhouette with subtle tonal embroidery and brass buckle fastening.")}</p>
-                <Link href="/products/halfway-cap" className="text-link">
-                  {t("View study")} <ArrowUpRight size={14} />
-                </Link>
-              </div>
-            </FadeIn>
+            {isLoading
+              ? [0, 1, 2, 3].map(index => (
+                  <div key={index} className={`mosaic-card mosaic-placeholder${index % 3 === 0 ? " large" : ""}`} aria-hidden="true">
+                    <div className="mosaic-media" />
+                  </div>
+                ))
+              : shirts.map((shirt, index) => (
+                  <FadeIn key={shirt.id} className={`mosaic-card${index % 3 === 0 ? " large" : ""}`} delay={0.1 + index * 0.05}>
+                    <Link href={`/products/${shirt.slug}`} className="mosaic-media">
+                      <img src={shirt.image} alt={shirt.name} loading="lazy" />
+                      <span className="mosaic-caption">
+                        {t("Study {number} / {collection}", { number: String(index + 1).padStart(2, "0"), collection: shirt.collection })}
+                      </span>
+                    </Link>
+                    <div className="mosaic-info">
+                      <h3>{shirt.name}</h3>
+                      <p>{formatPrice(shirt.price)}</p>
+                      <Link href={`/products/${shirt.slug}`} className="text-link">
+                        {t("View piece")} <ArrowUpRight size={14} />
+                      </Link>
+                    </div>
+                  </FadeIn>
+                ))}
           </div>
         </section>
 
@@ -139,31 +110,31 @@ export default function Campaign() {
           <StaggerContainer className="pillars-grid" staggerDelay={0.15}>
             <StaggerItem className="pillar-item">
               <div className="pillar-icon">
-                <ShieldCheck size={24} strokeWidth={1.5} />
+                <Shirt size={24} strokeWidth={1.5} />
               </div>
-              <h3>{t("Small Batch Runs")}</h3>
+              <h3>{t("Classic Kits, Brand New")}</h3>
               <p>
-                {t("We produce strictly limited editions. Each run is numbered and never mass-reproduced to prevent surplus waste and maintain craftsmanship.")}
+                {t("Every shirt arrives brand new in its bag: a replica of the original kit, with the club crest and the sponsor of that season.")}
               </p>
             </StaggerItem>
 
             <StaggerItem className="pillar-item">
               <div className="pillar-icon">
-                <Compass size={24} strokeWidth={1.5} />
+                <Shield size={24} strokeWidth={1.5} />
               </div>
-              <h3>{t("Architectural Cuts")}</h3>
+              <h3>{t("Your Name on the Back")}</h3>
               <p>
-                {t("Proportions are derived from stadium architecture—brutalist concrete, curved staircases, and diagonal steel girders translated into garment seamlines.")}
+                {t("Pick a legend's nameset or print your own name and number, and add the sleeve patch of the competition it was worn in.")}
               </p>
             </StaggerItem>
 
             <StaggerItem className="pillar-item">
               <div className="pillar-icon">
-                <Eye size={24} strokeWidth={1.5} />
+                <PackageCheck size={24} strokeWidth={1.5} />
               </div>
-              <h3>{t("Subtle Identity")}</h3>
+              <h3>{t("Tracked to Your Door")}</h3>
               <p>
-                {t("No loud logos. The identity lives in the cut, the drape of the heavyweight cotton, and the understated stitch details known only to the wearer.")}
+                {t("Follow every order from payment to packing, shipping and delivery on its own tracking page.")}
               </p>
             </StaggerItem>
           </StaggerContainer>
@@ -209,8 +180,8 @@ export default function Campaign() {
         <section className="campaign-cta">
           <FadeIn>
             <Sparkle size={24} strokeWidth={1.25} />
-            <h2>{t("Experience Drop 01")}</h2>
-            <p>{t("Limited quantities available worldwide. Dispatched within 2–3 business days.")}</p>
+            <h2>{t("Find your shirt")}</h2>
+            <p>{t("Classic shirts from Serie A, the Premier League, La Liga and the international game.")}</p>
             <Link href="/shop" className="primary-button">
               {t("Explore the collection")} <ArrowUpRight size={16} />
             </Link>

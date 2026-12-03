@@ -1,4 +1,5 @@
 import { useCallback, useSyncExternalStore } from "react";
+import { addresses } from "./translations/addresses";
 import { checkout } from "./translations/checkout";
 import { editorial } from "./translations/editorial";
 import { orders } from "./translations/orders";
@@ -26,7 +27,7 @@ export const LANGUAGES: Array<{ code: Language; label: string; htmlLang: string 
 ];
 
 /** Every translation table, by storefront area. Exported so the test suite can check coverage. */
-export const TRANSLATION_TABLES: Record<string, TranslationTable> = { shell, shop, checkout, orders, editorial };
+export const TRANSLATION_TABLES: Record<string, TranslationTable> = { shell, shop, checkout, addresses, orders, editorial };
 
 const COLUMN: Record<Exclude<Language, "en">, 0 | 1> = { id: 0, zh: 1 };
 const ENTRIES: TranslationTable = Object.assign({}, ...Object.values(TRANSLATION_TABLES));

@@ -4,6 +4,7 @@ import { getOrderRequestByReference } from "../../db";
 import { shopWhatsappLink } from "../../../shared/contact";
 import { paymentDueAt } from "../../../shared/orderPayments";
 import { parseRequestedPieces } from "../../../shared/orderRequests";
+import { formatAddressLines, parseShippingAddress } from "../../../shared/addresses";
 import { type OrderRequestLine } from "../orders/orderRequests";
 import { getWiseBankAccount } from "../payments/wise";
 import { readWiseOrderAmount } from "../payments/wiseMatching";
@@ -312,5 +313,124 @@ export async function notifyCustomerOrderPaid(reference: string) {
     );
   } catch (error) {
     console.warn("[Mail] Payment email for", reference, "failed:", error instanceof Error ? error.message : error);
+  }
+}
+
+export type ShippedOrder = {
+  reference: string;
+  customerName?: string | null;
+  email?: string | null;
+  courierName?: string | null;
+  trackingNumber?: string | null;
+  trackingUrl?: string | null;
+  shippingAddress?: string | null;
+};
+
+/** The resi in large monospace type, so it is easy to read and copy from a phone. */
+const resiBlock = (label: string, resi: string) =>
+  `<div style="margin:18px 0;padding:16px;border:1px dashed #15171a;border-radius:10px;text-align:center;">` +
+  `<div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#6b6b6b;">${escapeHtml(label)}</div>` +
+  `<div style="margin-top:6px;font-family:Menlo,Consolas,monospace;font-size:22px;font-weight:700;letter-spacing:.04em;color:#15171a;">${escapeHtml(resi)}</div>` +
+  `</div>`;
+
+/**
+ * "Your order is on its way" email, sent once the order is marked shipped with a resi (and again
+ * when the resi or courier is corrected). It links to our own tracking page (by our order
+ * reference) and to the courier's tracking page for the resi.
+ */
+export async function notifyCustomerOrderShipped(order: ShippedOrder) {
+  try {
+    if (!deliverable(order.email) || !order.trackingNumber) return;
+    const language = languageFor(order.reference);
+    const id = language === "id";
+    const name = order.customerName?.trim() || (id ? "Kak" : "there");
+    const courier = order.courierName?.trim() || (id ? "kurir" : "the courier");
+    const resi = order.trackingNumber.trim();
+    const courierUrl = order.trackingUrl && /^https?:\/\//i.test(order.trackingUrl) ? order.trackingUrl : null;
+    const ourLink = trackLink(order.reference);
+    const address = parseShippingAddress(order.shippingAddress);
+    const addressLines = address ? [`${address.recipientName} · ${address.phone}`, ...formatAddressLines(address)] : [];
+
+    const copy = id
+      ? {
+          subject: `Pesanan ${order.reference} sudah dikirim · Resi ${resi}`,
+          preheader: `Pesananmu dikirim via ${courier}, resi ${resi}`,
+          pill: "SUDAH DIKIRIM",
+          heading: `Pesananmu sudah dikirim, ${name}!`,
+          intro: `Pesanan ${order.reference} sudah kami serahkan ke ${courier}.`,
+          resiLabel: `Nomor resi ${courier}`,
+          how: courierUrl
+            ? `Cek status pengiriman di website ${courier}: salin nomor resi di atas, lalu tempel di halaman cek resi. Status pesanan juga selalu bisa kamu lihat di halaman lacak CFJ dengan nomor pesanan ${order.reference}.`
+            : `Cek status pengiriman dengan nomor resi di atas di website atau aplikasi ${courier}. Status pesanan juga selalu ada di halaman lacak CFJ dengan nomor pesanan ${order.reference}.`,
+          ourButton: "Lacak pesanan di CFJ",
+          courierButton: `Cek resi di ${courier}`,
+          details: [["Nomor pesanan", order.reference], ["Kurir", courier], ["Nomor resi", resi]] as Array<[string, string]>,
+          shipTo: "Dikirim ke",
+          footer: `Ada pertanyaan? Balas email ini atau chat WhatsApp 0812 6100 3273. · ${BRAND}`,
+          hello: `Halo ${name},`,
+          bye: "Salam,",
+        }
+      : {
+          subject: `Your order ${order.reference} has shipped · Tracking ${resi}`,
+          preheader: `Your order is on its way with ${courier}, tracking number ${resi}`,
+          pill: "SHIPPED",
+          heading: `Your order is on its way, ${name}!`,
+          intro: `We handed your order ${order.reference} to ${courier}.`,
+          resiLabel: `${courier} tracking number`,
+          how: courierUrl
+            ? `Check the delivery on ${courier}'s website: copy the tracking number above and paste it on their tracking page. You can also follow your order on the CFJ tracking page with your order number ${order.reference}.`
+            : `Check the delivery with the tracking number above on ${courier}'s website or app. You can also follow your order on the CFJ tracking page with your order number ${order.reference}.`,
+          ourButton: "Track at CFJ",
+          courierButton: `Track with ${courier}`,
+          details: [["Order number", order.reference], ["Courier", courier], ["Tracking number", resi]] as Array<[string, string]>,
+          shipTo: "Shipping to",
+          footer: `Questions? Reply to this email or WhatsApp us at +62 812 6100 3273. · ${BRAND}`,
+          hello: `Hi ${name},`,
+          bye: "Best regards,",
+        };
+
+    const html = renderEmail({
+      preheader: copy.preheader,
+      pill: statusPill(copy.pill, "success"),
+      heading: copy.heading,
+      body:
+        paragraph(copy.intro) +
+        resiBlock(copy.resiLabel, resi) +
+        buttons([
+          ...(courierUrl ? [{ label: copy.courierButton, href: courierUrl }] : []),
+          { label: copy.ourButton, href: ourLink, secondary: Boolean(courierUrl) },
+          whatsappButton(id ? "Chat WhatsApp" : "Chat on WhatsApp", order.reference, language),
+        ]) +
+        callout(escapeHtml(copy.how), "info") +
+        detailsTable(copy.details) +
+        (addressLines.length
+          ? sectionTitle(copy.shipTo) +
+            `<div style="font-size:13px;line-height:20px;color:#15171a;white-space:pre-wrap;">${escapeHtml(addressLines.join("\n"))}</div>`
+          : ""),
+      footer: escapeHtml(copy.footer),
+    });
+
+    send(
+      order.email,
+      copy.subject,
+      [
+        copy.hello,
+        "",
+        copy.intro,
+        "",
+        `${copy.resiLabel}: ${resi}`,
+        courierUrl ? `${copy.courierButton}: ${courierUrl}` : null,
+        `${copy.ourButton}: ${ourLink}`,
+        "",
+        copy.how,
+        ...(addressLines.length ? ["", `${copy.shipTo}:`, ...addressLines] : []),
+        "",
+        copy.bye,
+        BRAND,
+      ],
+      html
+    );
+  } catch (error) {
+    console.warn("[Mail] Shipping email for", order.reference, "failed:", error instanceof Error ? error.message : error);
   }
 }

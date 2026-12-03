@@ -2,6 +2,7 @@ import { isOrderRequest } from "../../../shared/orderPayments";
 import { notifyCustomerOrderPaid, notifyCustomerOrderReceived } from "./customerEmails";
 import { notifyOwnerNewOrder, notifyOwnerOrderPaid } from "./ownerEmails";
 import type { OrderRequestLine } from "../orders/orderRequests";
+import type { ShippingAddress } from "../../../shared/addresses";
 
 export type PlacedOrder = {
   reference: string;
@@ -11,6 +12,7 @@ export type PlacedOrder = {
   subtotal: number;
   lines: OrderRequestLine[];
   notes?: string | null;
+  shippingAddress?: ShippingAddress | null;
 };
 
 /**

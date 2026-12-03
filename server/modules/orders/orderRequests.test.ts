@@ -109,6 +109,7 @@ describe("order request pricing", () => {
     vi.spyOn(db, "getOrderRequestByReference").mockResolvedValueOnce({
       id: 1,
       reference: "TR-TEST1234",
+      shippingAddress: null,
       customerName: "Rudi Hartono",
       email: "rudi@example.com",
       phone: "+62812345678",

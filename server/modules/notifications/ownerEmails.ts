@@ -22,6 +22,7 @@ import {
 } from "./emailLayout";
 import { orderActionButtons, wiseActionButtons } from "./emailActionLinks";
 import { orderTotals } from "../../../shared/pricing";
+import { addressMapLink, formatAddressLines, parseShippingAddress, type ShippingAddress } from "../../../shared/addresses";
 
 export { paymentMethodLabel };
 
@@ -58,7 +59,37 @@ type OwnerOrder = {
   subtotal: number;
   lines: OrderRequestLine[];
   notes?: string | null;
+  /** The delivery address: stored JSON from the database, or the address itself at checkout. */
+  shippingAddress?: string | ShippingAddress | null;
 };
+
+const shippingAddressOf = (order: OwnerOrder): ShippingAddress | null =>
+  typeof order.shippingAddress === "string" ? parseShippingAddress(order.shippingAddress) : order.shippingAddress ?? null;
+
+/** Recipient, phone and address lines, ready for a courier label. */
+function addressLines(address: ShippingAddress): string[] {
+  return [`${address.recipientName} · ${address.phone}`, ...formatAddressLines(address)];
+}
+
+function shippingSection(order: OwnerOrder): string {
+  const address = shippingAddressOf(order);
+  if (!address) {
+    return sectionTitle("Ship to") + callout("No delivery address on this order. Ask the customer before shipping.", "warning");
+  }
+  const map = addressMapLink(address);
+  return (
+    sectionTitle("Ship to") +
+    `<div style="font-size:13px;line-height:20px;color:#111;white-space:pre-wrap;background:#f4f2ee;border-radius:8px;padding:12px 14px;">${escapeHtml(addressLines(address).join("\n"))}</div>` +
+    (map ? `<p style="margin:8px 0 0;font-size:12px;"><a href="${escapeHtml(map)}" style="color:#111;">Open pinned location in Google Maps</a></p>` : "")
+  );
+}
+
+function shippingText(order: OwnerOrder): string[] {
+  const address = shippingAddressOf(order);
+  if (!address) return ["Ship to: no address on this order"];
+  const map = addressMapLink(address);
+  return ["Ship to:", ...addressLines(address).map(line => `  ${line}`), ...(map ? [`  Map: ${map}`] : [])];
+}
 
 const realEmail = (email?: string | null) => (email && !PLACEHOLDER_EMAIL.test(email) ? email : null);
 const realPhone = (phone?: string | null) => (phone && phone !== PLACEHOLDER_PHONE ? phone : null);
@@ -130,6 +161,7 @@ async function sendOrderEmail(order: OwnerOrder, kind: "paid" | "request", payme
       (actions.length ? sectionTitle("Process this order") + buttons(actions) : "") +
       sectionTitle(`Items (${order.lines.reduce((sum, line) => sum + line.quantity, 0)})`) +
       largeItemsList(items, order.subtotal) +
+      shippingSection(order) +
       customerSection(order) +
       buttons(contactButtons(order)) +
       `<p style="margin:18px 0 0;font-size:12px;color:#6b6b6b;">Need more? <a href="${escapeHtml(adminOrderLink(order.reference))}" style="color:#6b6b6b;">Open in admin</a></p>`,
@@ -141,6 +173,8 @@ async function sendOrderEmail(order: OwnerOrder, kind: "paid" | "request", payme
     `Payment: ${method}${isPaid ? ` — paid${paymentDetail ? ` (${paymentDetail})` : ""}` : " — awaiting payment"}`,
     "",
     ...customerText(order),
+    "",
+    ...shippingText(order),
     "",
     "Items:",
     ...order.lines.map(line => itemTextLine(line)),

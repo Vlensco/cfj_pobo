@@ -4,6 +4,7 @@ import { desc, eq, or } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { orderRequests, orders } from "../../../drizzle/schema";
 import { ItemCustomization } from "../../../shared/customization";
+import type { ShippingAddress } from "../../../shared/addresses";
 import { namesetAddonIdr, orderTotals, patchAddonIdr, productPriceIdr } from "../../../shared/pricing";
 import { getShopIdrPerUsd } from "../payments/shopRate";
 import { findCatalogAddOn } from "../catalog/csvCatalog";
@@ -151,6 +152,7 @@ export async function createOrderRequest(input: {
   notes?: string;
   items: OrderRequestLineInput[];
   userOpenId?: string | null;
+  shippingAddress: ShippingAddress;
 }) {
   const lines = buildOrderRequestLines(input.items);
   const subtotal = sumOrderLines(lines);
@@ -163,6 +165,7 @@ export async function createOrderRequest(input: {
     email: input.email.trim().toLowerCase(),
     phone: input.phone.trim(),
     notes,
+    shippingAddress: JSON.stringify(input.shippingAddress),
     items: JSON.stringify(lines),
     subtotal,
     currency: "IDR",
@@ -201,6 +204,8 @@ export async function recordOnlinePaymentOrder(data: {
   currency?: string;
   status?: "new" | "contacted";
   userOpenId?: string | null;
+  /** Where the order ships; required for every new checkout. */
+  shippingAddress?: ShippingAddress | null;
 }) {
   const db = await getDb();
   if (!db) return null;
@@ -216,8 +221,9 @@ export async function recordOnlinePaymentOrder(data: {
       reference: data.reference,
       customerName: (data.customerName || "Terrace Customer").trim(),
       email: (data.email || "customer@terrace.study").trim().toLowerCase(),
-      phone: (data.phone || "+628123456789").trim(),
+      phone: (data.phone || data.shippingAddress?.phone || "+628123456789").trim(),
       notes,
+      shippingAddress: data.shippingAddress ? JSON.stringify(data.shippingAddress) : null,
       items: JSON.stringify(lines),
       subtotal: data.subtotal || sumOrderLines(lines),
       currency: data.currency || "IDR",

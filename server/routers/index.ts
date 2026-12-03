@@ -1,3 +1,4 @@
+import { addressRouter } from "./addresses";
 import { adminOrderRouter } from "./adminOrders";
 import { adminProductRouter } from "./adminProducts";
 import { adminWiseRouter } from "./adminWise";
@@ -16,6 +17,7 @@ import { router } from "../_core/trpc";
 export const appRouter = router({
   system: systemRouter,
   auth: authRouter,
+  addresses: addressRouter,
   adminOrders: adminOrderRouter,
   adminProducts: adminProductRouter,
   adminWise: adminWiseRouter,

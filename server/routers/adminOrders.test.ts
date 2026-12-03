@@ -3,12 +3,15 @@ const mocks = vi.hoisted(() => ({
   listOrderRequests: vi.fn(),
   updateOrderRequestStatus: vi.fn(),
   exportOrderRequests: vi.fn(),
+  getOrderRequestById: vi.fn(async (id: number) => (id === 1 ? { id: 1, fulfillmentStage: "placed", trackingNumber: null } : null)),
 }));
 vi.mock("../db", () => ({
   listOrderRequests: mocks.listOrderRequests,
   updateOrderRequestStatus: mocks.updateOrderRequestStatus,
   exportOrderRequests: mocks.exportOrderRequests,
+  getOrderRequestById: mocks.getOrderRequestById,
 }));
+vi.mock("../modules/notifications/customerEmails", () => ({ notifyCustomerOrderShipped: vi.fn() }));
 import { adminOrderRouter } from "./adminOrders";
 
 const adminContext = {

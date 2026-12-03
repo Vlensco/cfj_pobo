@@ -11,6 +11,8 @@ export type AdminOrder = {
   email: string;
   phone: string;
   notes: string | null;
+  /** JSON `ShippingAddress` chosen at checkout; null on orders placed before addresses were asked. */
+  shippingAddress?: string | null;
   /** JSON-serialised `RequestedPiece[]`. */
   items: string;
   /** Photos per piece (shirt, patch, nameset), in the same order as `items`; only the list query sends them. */

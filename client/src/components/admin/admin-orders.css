@@ -282,6 +282,42 @@
   color: var(--ink);
   font-size: 11px;
 }
+.shipping-form .shipping-readonly {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.shipping-form .shipping-readonly input {
+  flex: 1;
+  background: transparent;
+  border-style: dashed;
+  color: #60625d;
+  cursor: default;
+}
+.shipping-form .has-error input {
+  border-color: #b3261e;
+}
+.shipping-form .shipping-error {
+  color: #b3261e;
+  font-size: 11px;
+}
+.shipping-form .shipping-hint {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  margin: 0 0 10px;
+  font-size: 11px;
+  line-height: 1.45;
+  color: #60625d;
+}
+.shipping-form .shipping-hint svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.shipping-form .shipping-hint.is-active {
+  color: #1e7d3c;
+  font-weight: 600;
+}
 .shipping-form select.is-strong {
   font-weight: 600;
 }
@@ -642,7 +678,16 @@
   gap: 8px;
   margin-bottom: 4px;
 }
+.detail-section .detail-contact-buttons {
+  margin-top: 10px;
+}
+.ship-to-missing {
+  color: #b3261e;
+}
+.detail-section .contact-button,
 .detail-contact .contact-button {
+  background: transparent;
+  cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: 6px;

@@ -1,0 +1,205 @@
+/* Delivery address: the "Ship to" block in the bag, the address book and its form. */
+
+.address-form,
+.address-book {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.address-form select {
+  width: 100%;
+  border: 1px solid var(--chalk);
+  background: #fafbf8;
+  color: var(--ink);
+  padding: 11px 12px;
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.address-form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+@media (max-width: 420px) {
+  .address-form-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.address-form .has-error input,
+.address-form .has-error textarea,
+.address-form .has-error select,
+.address-form .has-error .country-trigger {
+  border-color: #b3261e;
+}
+
+.address-field-error {
+  color: #b3261e;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.address-pin {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.address-pin .secondary-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.address-pin a {
+  color: var(--ink);
+}
+
+.request-form label.address-default-toggle {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 12px;
+  font-weight: 500;
+}
+.request-form label.address-default-toggle input {
+  width: auto;
+}
+
+.address-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #44463f;
+  text-align: left;
+}
+.address-summary strong {
+  color: var(--ink);
+  font-size: 13px;
+}
+.address-label-tag,
+.address-default-tag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #555751;
+  vertical-align: middle;
+}
+.address-map-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ink);
+  font-size: 11px;
+  margin-top: 2px;
+}
+
+.address-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.address-list li {
+  border: 1px solid var(--line);
+  background: #fafbf8;
+}
+.address-list li.is-selected {
+  border-color: var(--ink);
+}
+.address-choice {
+  width: 100%;
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  border: 0;
+  background: transparent;
+  padding: 12px 14px 8px;
+  cursor: pointer;
+}
+.address-radio {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  border: 1px solid var(--ink);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--paper);
+}
+.is-selected .address-radio {
+  background: var(--ink);
+  color: var(--paper);
+}
+.address-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 14px 10px 44px;
+}
+.address-actions .address-default-tag {
+  margin-left: 0;
+}
+.address-actions .text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.address-book > .secondary-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+/* "Ship to" block in the bag, above the payment options. */
+.ship-to-box {
+  border: 1px solid var(--line);
+  background: #fafbf8;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ship-to-box.is-missing {
+  border-color: #b3261e;
+  background: #fdf3f2;
+}
+.ship-to-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.ship-to-head span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ship-to-box .primary-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}

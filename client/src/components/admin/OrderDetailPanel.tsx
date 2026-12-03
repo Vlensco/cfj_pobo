@@ -12,7 +12,9 @@ import {
 } from "@/lib/adminOrders";
 import { formatPrice } from "@/lib/money";
 import { PAYMENT_STATUS_LABELS, paymentDueAt, paymentMethodLabel } from "@shared/orderPayments";
-import { Ban, CheckCircle2, ExternalLink, Mail, MessageCircle, PackageOpen, Phone, X } from "lucide-react";
+import { addressMapLink, formatAddressLines, parseShippingAddress } from "@shared/addresses";
+import { Ban, CheckCircle2, Copy, ExternalLink, Mail, MapPin, MessageCircle, PackageOpen, Phone, X } from "lucide-react";
+import { toast } from "sonner";
 import { useState } from "react";
 import { OrderShippingForm, type ShippingUpdate } from "./OrderShippingForm";
 import { PhotoLightbox } from "./PhotoLightbox";
@@ -31,6 +33,42 @@ const formatDateTime = (date: Date | string) =>
   new Date(date).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
 type Photo = { key: string; src: string; label: string; detail?: string; main?: boolean };
+
+/** Where the order ships, ready to copy onto a courier label. */
+function ShipToSection({ order }: { order: AdminOrder }) {
+  const address = parseShippingAddress(order.shippingAddress);
+  if (!address) {
+    return (
+      <div className="detail-section">
+        <p className="detail-label">Ship to</p>
+        <p className="customer-note ship-to-missing">No delivery address on this order. Ask the customer before shipping.</p>
+      </div>
+    );
+  }
+  const lines = [`${address.recipientName} · ${address.phone}`, ...formatAddressLines(address)];
+  const map = addressMapLink(address);
+  const copy = () =>
+    navigator.clipboard
+      .writeText(lines.join("\n"))
+      .then(() => toast.success("Address copied"))
+      .catch(() => toast.error("Could not copy the address"));
+  return (
+    <div className="detail-section">
+      <p className="detail-label">Ship to{address.label ? ` · ${address.label}` : ""}</p>
+      <p className="customer-note">{lines.join("\n")}</p>
+      <div className="detail-contact-buttons">
+        <button type="button" className="contact-button" onClick={copy}>
+          <Copy size={14} /> Copy address
+        </button>
+        {map && (
+          <a href={map} target="_blank" rel="noopener noreferrer" className="contact-button">
+            <MapPin size={14} /> Pinned location
+          </a>
+        )}
+      </div>
+    </div>
+  );
+}
 
 /** The shirt photo plus the patch and nameset going on it; a click enlarges one in a zoomable viewer. */
 function PiecePhotos({ piece, images }: { piece: RequestedPiece; images?: PieceImages }) {
@@ -171,6 +209,8 @@ export function OrderDetailPanel({ order, isSaving, readOnly, onClose, onSave, o
           Customer tracking page <ExternalLink size={12} />
         </a>
       </div>
+
+      <ShipToSection order={order} />
 
       <div className="detail-section">
         <p className="detail-label">Pieces</p>

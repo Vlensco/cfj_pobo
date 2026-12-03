@@ -1,5 +1,6 @@
 import {
   boolean,
+  doublePrecision,
   index,
   integer,
   numeric,
@@ -248,6 +249,8 @@ export const orderRequests = pgTable("order_requests", {
   /** Account that placed the order; only that signed-in account sees it in "My Orders". */
   userOpenId: varchar("user_open_id", { length: 64 }),
   notes: text("notes"),
+  /** JSON `ShippingAddress` (shared/addresses.ts) copied from the address chosen at checkout. */
+  shippingAddress: text("shipping_address"),
   items: text("items").notNull(),
   subtotal: integer("subtotal").notNull(),
   currency: varchar("currency", { length: 3 }).notNull().default("IDR"),
@@ -271,6 +274,39 @@ export const orderRequests = pgTable("order_requests", {
 
 export type OrderRequest = typeof orderRequests.$inferSelect;
 export type InsertOrderRequest = typeof orderRequests.$inferInsert;
+
+/**
+ * Delivery addresses saved on a customer account; one is picked at every checkout.
+ */
+export const customerAddresses = pgTable("customer_addresses", {
+  id: serial("id").primaryKey(),
+  userOpenId: varchar("user_open_id", { length: 64 }).notNull(),
+  label: varchar("label", { length: 40 }).notNull().default(""),
+  recipientName: varchar("recipient_name", { length: 120 }).notNull(),
+  phone: varchar("phone", { length: 40 }).notNull(),
+  country: varchar("country", { length: 2 }).notNull(),
+  province: varchar("province", { length: 120 }).notNull().default(""),
+  city: varchar("city", { length: 120 }).notNull(),
+  /** Kecamatan for Indonesian addresses. */
+  district: varchar("district", { length: 120 }).notNull().default(""),
+  /** Kelurahan / desa for Indonesian addresses. */
+  subdistrict: varchar("subdistrict", { length: 120 }).notNull().default(""),
+  postalCode: varchar("postal_code", { length: 12 }).notNull(),
+  /** Street, house number, RT/RW, building. */
+  street: text("street").notNull(),
+  /** Landmark or note for the courier. */
+  landmark: text("landmark").notNull().default(""),
+  /** Pinned location shared from the customer's device, when they allowed it. */
+  latitude: doublePrecision("latitude"),
+  longitude: doublePrecision("longitude"),
+  isDefault: boolean("is_default").notNull().default(false),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+}, table => [
+  index("customer_addresses_user_open_id_idx").on(table.userOpenId),
+]);
+
+export type CustomerAddress = typeof customerAddresses.$inferSelect;
 
 /**
  * Files customers attach to a customisation (e.g. the font reference for a custom nameset).

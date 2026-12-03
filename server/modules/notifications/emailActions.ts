@@ -1,5 +1,6 @@
 import type { Express, Request, Response } from "express";
-import { getOrderRequestByReference, updateOrderRequestStatus } from "../../db";
+import { getOrderRequestByReference } from "../../db";
+import { updateOrderShipping } from "../orders/orderShipping";
 import { parseRequestedPieces } from "../../../shared/orderRequests";
 import { paymentMethodLabel, PAYMENT_STATUS_LABELS, SHIPPED_STAGES, type PaymentStatus } from "../../../shared/orderPayments";
 import { orderTotals } from "../../../shared/pricing";
@@ -147,8 +148,8 @@ async function runOrderAction(req: Request, res: Response, token: string, payloa
   }
 
   try {
-    if (payload.a === "pack") await updateOrderRequestStatus(order.id, { fulfillmentStage: "in_packaging" });
-    if (payload.a === "delivered") await updateOrderRequestStatus(order.id, { fulfillmentStage: "delivered" });
+    if (payload.a === "pack") await updateOrderShipping(order.id, { fulfillmentStage: "in_packaging" });
+    if (payload.a === "delivered") await updateOrderShipping(order.id, { fulfillmentStage: "delivered" });
     if (payload.a === "paid") await markOrderPaidByAdmin(order.id);
     if (payload.a === "cancel") await cancelOrder(order.id);
     if (payload.a === "ship") {
@@ -161,7 +162,7 @@ async function runOrderAction(req: Request, res: Response, token: string, payloa
           ${confirmForm(token, "ship", shipFields(order))}</div>`;
         return send(res, 400, order.reference, body + (await orderSummary(order)));
       }
-      await updateOrderRequestStatus(order.id, { fulfillmentStage: "dispatched", courierName, trackingNumber, trackingUrl: trackingUrl || null });
+      await updateOrderShipping(order.id, { fulfillmentStage: "dispatched", courierName, trackingNumber, trackingUrl: trackingUrl || null });
     }
   } catch (error) {
     const message = error instanceof OrderPaymentError ? error.message : "Something went wrong. Try again or use the admin.";

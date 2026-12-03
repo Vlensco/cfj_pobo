@@ -1,22 +1,26 @@
 import { z } from "zod";
 import { getAppOrigin } from "../_core/security";
-import { adminProcedure, publicProcedure, router } from "../_core/trpc";
+import { adminProcedure, protectedProcedure, publicProcedure, router } from "../_core/trpc";
 import { describeOrderLine, recordOnlinePaymentOrder } from "../modules/orders/orderRequests";
 import { createB2BInvoice, createBillingPortalSession, createStripeCheckoutSession, stripe } from "../modules/payments/stripe";
+import { requireShippingAddress, shippingAddressIdSchema } from "./addresses";
 import { cartItemsSchema, priceCart } from "./cart";
 
 const stripeCustomerId = z.string().regex(/^cus_[A-Za-z0-9]+$/, "Invalid Stripe customer id");
 
 export const stripeRouter = router({
-  createCheckoutSession: publicProcedure
+  createCheckoutSession: protectedProcedure
     .input(
       z.object({
         items: cartItemsSchema,
         customerName: z.string().trim().max(120).optional(),
         customerEmail: z.string().email().optional(),
+        shippingAddressId: shippingAddressIdSchema,
       })
     )
     .mutation(async ({ ctx, input }) => {
+      // Like every checkout, Stripe needs a signed-in account and a delivery address.
+      const shippingAddress = await requireShippingAddress(ctx.user.openId, input.shippingAddressId);
       const { lines, subtotal } = priceCart(input.items);
       const items = lines.map(line => ({
         productId: line.productId,
@@ -46,11 +50,14 @@ export const stripeRouter = router({
           reference: `TR-${session.id.slice(-8).toUpperCase()}`,
           customerName,
           email: customerEmail,
+          phone: ctx.user.phone || shippingAddress.phone,
+          shippingAddress,
           notes: `Stripe Checkout Session: ${session.id}`,
           lines,
           subtotal,
           currency: "IDR",
           status: "new",
+          userOpenId: ctx.user.openId,
         });
       } catch (error) {
         console.warn("[Stripe] Failed to pre-record order_request:", error);

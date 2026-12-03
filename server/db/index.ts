@@ -4,6 +4,7 @@
  */
 export * from "./client";
 export * from "./users";
+export * from "./addresses";
 export * from "./orderRequests";
 export * from "./followUpReminders";
 export * from "./products";

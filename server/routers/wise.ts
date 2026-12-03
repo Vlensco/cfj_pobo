@@ -12,6 +12,7 @@ import {
   WISE_REFERENCE_PREFIX as REFERENCE_PREFIX,
 } from "../modules/payments/wiseMatching";
 import { loadPendingWiseOrders } from "../modules/payments/wiseSync";
+import { requireShippingAddress, shippingAddressIdSchema } from "./addresses";
 import { cartItemsSchema, priceCart } from "./cart";
 
 function toWiseError(error: unknown, fallback: string): TRPCError {
@@ -36,6 +37,7 @@ export const wiseRouter = router({
         currency: z.string().length(3),
         customerName: z.string().trim().max(120).optional(),
         customerEmail: z.string().email().optional(),
+        shippingAddressId: shippingAddressIdSchema,
       })
     )
     .mutation(async ({ ctx, input }) => {
@@ -44,6 +46,7 @@ export const wiseRouter = router({
         throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Wise payments are not available right now." });
       }
       assertPaymentMethodAllowed(ctx.user, "wise");
+      const shippingAddress = await requireShippingAddress(ctx.user.openId, input.shippingAddressId);
       if (!getWiseCurrencies().includes(currency)) {
         throw new TRPCError({ code: "BAD_REQUEST", message: `Payments in ${currency} are not accepted.` });
       }
@@ -63,6 +66,8 @@ export const wiseRouter = router({
           reference,
           customerName: input.customerName || ctx.user?.name || undefined,
           email: input.customerEmail || ctx.user?.email || undefined,
+          phone: ctx.user.phone || shippingAddress.phone,
+          shippingAddress,
           notes: [
             "Payment: Wise bank transfer (awaiting payment, confirm in Wise before processing).",
             `Wise transfer amount: ${amount.toFixed(2)} ${currency}`,

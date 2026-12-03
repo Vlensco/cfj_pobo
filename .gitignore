@@ -119,3 +119,6 @@ Database/orders_export*.csv
 
 # Shop bank details for Wise checkout (server-only)
 wise-accounts.json
+
+# Local email previews (development without SMTP)
+.mail-preview/

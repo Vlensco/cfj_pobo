@@ -4,6 +4,7 @@ import { isSelfDeclaredCustomer } from "../_core/sdk";
 import { notifyOrderPlaced } from "../modules/notifications/orderNotifications";
 import { protectedProcedure, publicProcedure, router } from "../_core/trpc";
 import { createOrderRequest, getCustomerOrders, getOrderTrackingDetails } from "../modules/orders/orderRequests";
+import { requireShippingAddress, shippingAddressIdSchema } from "./addresses";
 import { cartItemsSchema } from "./cart";
 
 const referenceSchema = z.string().trim().min(1, "Order reference is required").max(64);
@@ -14,13 +15,16 @@ const requestInput = z.object({
   phone: z.string().trim().min(6).max(40),
   notes: z.string().trim().max(2000).optional(),
   items: cartItemsSchema,
+  shippingAddressId: shippingAddressIdSchema,
 });
 
 export const orderRequestRouter = router({
   create: protectedProcedure.input(requestInput).mutation(async ({ ctx, input }) => {
+    const { shippingAddressId, ...request } = input;
+    const shippingAddress = await requireShippingAddress(ctx.user.openId, shippingAddressId);
     let created;
     try {
-      created = await createOrderRequest({ ...input, userOpenId: ctx.user?.openId });
+      created = await createOrderRequest({ ...request, shippingAddress, userOpenId: ctx.user.openId });
     } catch (error) {
       throw new TRPCError({
         code: "BAD_REQUEST",
@@ -36,6 +40,7 @@ export const orderRequestRouter = router({
       subtotal: created.subtotal,
       lines: created.lines,
       notes: input.notes,
+      shippingAddress,
     });
 
     return { reference: created.reference, subtotal: created.subtotal };

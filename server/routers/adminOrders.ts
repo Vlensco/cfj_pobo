@@ -1,6 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
-import { exportOrderRequests, listOrderRequests, updateOrderRequestStatus, type UpdateOrderRequestInput } from "../db";
+import { exportOrderRequests, listOrderRequests, type UpdateOrderRequestInput } from "../db";
+import { OrderShippingError, updateOrderShipping } from "../modules/orders/orderShipping";
 import { orderRequestStatuses } from "../modules/orders/adminOrders";
 import { cancelOrder, markOrderPaidByAdmin, OrderPaymentError } from "../modules/orders/orderPayments";
 import { orderViews } from "../../shared/orderPayments";
@@ -73,12 +74,15 @@ const emptyOrderPage = (page: number, pageSize: number) => ({
 });
 
 const asBadRequest = (error: unknown): never => {
-  if (error instanceof OrderPaymentError) throw new TRPCError({ code: "BAD_REQUEST", message: error.message });
+  if (error instanceof OrderPaymentError || error instanceof OrderShippingError) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: error.message });
+  }
   throw error;
 };
 
 async function applyOrderUpdate({ id, ...fields }: { id: number } & UpdateOrderRequestInput) {
-  const updated = await updateOrderRequestStatus(id, fields);
+  // Shipping with a resi emails the customer their tracking links.
+  const updated = await updateOrderShipping(id, fields).catch(asBadRequest);
   if (!updated) throw new TRPCError({ code: "NOT_FOUND", message: "Order request not found." });
   return updated;
 }

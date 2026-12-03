@@ -275,3 +275,11 @@ export async function getOrderRequestByReference(reference: string) {
     .limit(1);
   return rows[0] ?? null;
 }
+
+/** One order request by its id. */
+export async function getOrderRequestById(id: number) {
+  const db = await getDb();
+  if (!db) return null;
+  const rows = await db.select().from(orderRequests).where(eq(orderRequests.id, id)).limit(1);
+  return rows[0] ?? null;
+}

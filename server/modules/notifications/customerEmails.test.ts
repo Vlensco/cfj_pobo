@@ -30,6 +30,44 @@ afterEach(() => {
 });
 
 describe("customer emails", () => {
+  it("emails the resi with our tracking page and the courier's tracking link once shipped", async () => {
+    const { notifyCustomerOrderShipped } = await load();
+    const shippingAddress = JSON.stringify({
+      recipientName: "Dimas",
+      phone: "081234567890",
+      country: "ID",
+      province: "Jawa Barat",
+      city: "Kota Bandung",
+      district: "Coblong",
+      subdistrict: "Dago",
+      postalCode: "40135",
+      street: "Jl. Ir. H. Juanda No. 10",
+      landmark: "",
+    });
+    await notifyCustomerOrderShipped({
+      reference: "TR-MT-ABC",
+      customerName: "Dimas",
+      email: "dimas@gmail.com",
+      courierName: "JNE Express",
+      trackingNumber: "JP8912839210",
+      trackingUrl: "https://www.jne.co.id/tracking",
+      shippingAddress,
+    });
+    const mail = lastMail() as Mail & { html: string };
+    expect(mail.to).toBe("dimas@gmail.com");
+    expect(mail.subject).toBe("Pesanan TR-MT-ABC sudah dikirim · Resi JP8912839210");
+    expect(mail.text).toContain("https://cfjersey.com/track?ref=TR-MT-ABC");
+    expect(mail.text).toContain("Cek resi di JNE Express: https://www.jne.co.id/tracking");
+    expect(mail.text).toContain("Jl. Ir. H. Juanda No. 10");
+    expect(mail.html).toContain("JP8912839210");
+    if (process.env.EMAIL_PREVIEW_FILE) (await import("node:fs")).writeFileSync(process.env.EMAIL_PREVIEW_FILE, mail.html);
+  });
+  it("sends no shipping email without a resi or a real email address", async () => {
+    const { notifyCustomerOrderShipped } = await load();
+    await notifyCustomerOrderShipped({ reference: "TR-WS-ABC", email: "dimas@gmail.com", trackingNumber: "" });
+    await notifyCustomerOrderShipped({ reference: "TR-WS-ABC", email: "customer@terrace.study", trackingNumber: "JP1" });
+    expect(mocks.sendMail).not.toHaveBeenCalled();
+  });
   it("writes to Indonesian (Midtrans) customers in Indonesian", async () => {
     const { notifyCustomerOrderReceived } = await load();
     await notifyCustomerOrderReceived({ reference: "TR-MT-ABC", customerName: "Dimas", email: "dimas@gmail.com", subtotal: 320000, lines: [line] });

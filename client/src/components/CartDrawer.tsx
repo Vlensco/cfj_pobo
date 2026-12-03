@@ -18,6 +18,7 @@ import {
   Landmark,
   LoaderCircle,
   LogIn,
+  MapPin,
   Minus,
   Plus,
   X,
@@ -26,12 +27,15 @@ import { FormEvent, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Link, useLocation } from "wouter";
 import { CountrySelect, useCountryNames } from "./CountrySelect";
+import { AddressBook, AddressSummary } from "./checkout/AddressBook";
+import type { SavedAddress } from "@shared/addresses";
 
-type DrawerStage = "bag" | "auth" | "request" | "sent";
+type DrawerStage = "bag" | "auth" | "address" | "request" | "sent";
 type CheckoutAuthTab = "register" | "login";
 
 const STAGE_HEADINGS: Record<Exclude<DrawerStage, "bag">, { eyebrow: string; title: string }> = {
   auth: { eyebrow: "Customer Checkout Details", title: "Do you have an account?" },
+  address: { eyebrow: "Delivery address", title: "Where should we send it?" },
   request: { eyebrow: "Order request", title: "Delivery & Contact" },
   sent: { eyebrow: "Request received", title: "Order Dispatched" },
 };
@@ -144,6 +148,17 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
   const countryNames = useCountryNames();
   const [, navigate] = useLocation();
 
+  // Every order ships to one of the account's saved addresses; the default one is preselected.
+  const addressesQuery = trpc.addresses.list.useQuery(undefined, { enabled: Boolean(user), staleTime: 60 * 1000 });
+  const savedAddresses = user ? addressesQuery.data ?? [] : [];
+  const [selectedAddressId, setSelectedAddressId] = useState<number | null>(null);
+  const selectedAddress: SavedAddress | null =
+    savedAddresses.find(address => address.id === selectedAddressId) ??
+    savedAddresses.find(address => address.isDefault) ??
+    savedAddresses[0] ??
+    null;
+  const shippingAddressId = selectedAddress?.id ?? 0;
+
   // Each bag line is checked with the checkout rules, so incomplete customisations block payment up front.
   const cartValidation = trpc.catalog.validateCart.useQuery(
     { items: toOrderItems(items) },
@@ -237,8 +252,9 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
       setCustomerPassword("");
       // Order history is cached per account, so refresh it for the account that just signed in.
       await utils.orderRequests.myOrders.invalidate();
-      // Back to the bag, where the payment options are now unlocked.
-      setStage("bag");
+      // A delivery address comes next when the account has none yet; otherwise back to the bag to pay.
+      const addresses = await utils.addresses.list.fetch().catch(() => []);
+      setStage(addresses.length === 0 ? "address" : "bag");
       toast.success(t("Welcome, {name}", { name: data.user.name || t("Customer") }));
     },
     onError: err => toast.error(err.message || t("Failed to sign in")),
@@ -273,7 +289,8 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
   };
 
   // Every way of paying needs a signed-in account (so the order lands in "My Orders") and a complete bag.
-  const canCheckout = Boolean(user) && !hasCartProblems && !isCheckingCart;
+  // ...and a delivery address, so we always know where to send it.
+  const canCheckout = Boolean(user) && Boolean(selectedAddress) && !hasCartProblems && !isCheckingCart;
 
   const handlePayWithWise = () => {
     if (!canCheckout || !items.length || wiseCheckout.isPending || !wiseCurrency) return;
@@ -282,6 +299,7 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
       currency: wiseCurrency,
       customerName: user?.name || customerName || undefined,
       customerEmail: checkoutEmail,
+      shippingAddressId,
     });
   };
 
@@ -291,12 +309,13 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
       items: toOrderItems(items),
       customerName: user?.name || customerName || undefined,
       customerEmail: checkoutEmail,
+      shippingAddressId,
     });
   };
 
   const handlePayWithCrypto = () => {
     if (!canCheckout || !items.length || cryptoCheckout.isPending) return;
-    cryptoCheckout.mutate({ items: toOrderItems(items), customerEmail: checkoutEmail });
+    cryptoCheckout.mutate({ items: toOrderItems(items), customerEmail: checkoutEmail, shippingAddressId });
   };
 
   const handleStartRequest = () => {
@@ -307,6 +326,7 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
     if (!canCheckout) return;
     setCustomerName(user.name || "");
     setCustomerEmail(user.email || "");
+    setCustomerPhone(current => current || user.phone || selectedAddress?.phone || "");
     setStage("request");
   };
 
@@ -341,6 +361,7 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
       phone: String(values.get("phone") || customerPhone || ""),
       notes: String(values.get("notes") || customerNotes || orderNotes || ""),
       items: toOrderItems(items),
+      shippingAddressId,
     });
   };
 
@@ -486,11 +507,45 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
           </div>
         )}
 
+        {stage === "address" && user && (
+          <div className="request-form">
+            <button className="request-back" type="button" onClick={() => setStage("bag")}>
+              <ArrowLeft size={15} /> {t("Back to bag")}
+            </button>
+            {savedAddresses.length === 0 && (
+              <p className="request-intro">
+                {t("Add the address we should deliver to. It is saved to your account, so next time you can simply pick it again.")}
+              </p>
+            )}
+            <AddressBook
+              selectedId={selectedAddress?.id ?? null}
+              profile={user}
+              onSelect={address => {
+                setSelectedAddressId(address.id);
+                setStage("bag");
+              }}
+            />
+          </div>
+        )}
+
         {stage === "request" && (
           <form className="request-form" onSubmit={sendRequest}>
             <button className="request-back" type="button" onClick={() => setStage("bag")}>
               <ArrowLeft size={15} /> {t("Back to bag")}
             </button>
+            {selectedAddress && (
+              <div className="ship-to-box">
+                <div className="ship-to-head">
+                  <span>
+                    <MapPin size={13} /> {t("Ship to")}
+                  </span>
+                  <button type="button" className="text-button" onClick={() => setStage("address")}>
+                    {t("Change")}
+                  </button>
+                </div>
+                <AddressSummary address={selectedAddress} />
+              </div>
+            )}
             <p className="request-intro">
               {t("Please check the details below. Our team will contact you to confirm delivery and tracking.")}
             </p>
@@ -537,7 +592,7 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
                 name="notes"
                 rows={3}
                 maxLength={1000}
-                placeholder={t("Delivery address, courier preference, or sizing note")}
+                placeholder={t("Courier preference or sizing note")}
                 value={customerNotes}
                 onChange={event => setCustomerNotes(event.target.value)}
               />
@@ -650,6 +705,36 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
                   </div>
                 ) : (
                 <div className="checkout-actions">
+                  {addressesQuery.isLoading ? (
+                    <p className="wise-hint">
+                      <LoaderCircle size={14} className="button-spinner" /> {t("Loading your addresses...")}
+                    </p>
+                  ) : selectedAddress ? (
+                    <div className="ship-to-box">
+                      <div className="ship-to-head">
+                        <span>
+                          <MapPin size={13} /> {t("Ship to")}
+                        </span>
+                        <button type="button" className="text-button" onClick={() => setStage("address")}>
+                          {t("Change")}
+                        </button>
+                      </div>
+                      <AddressSummary address={selectedAddress} />
+                    </div>
+                  ) : (
+                    <div className="ship-to-box is-missing" role="alert">
+                      <div className="ship-to-head">
+                        <span>
+                          <MapPin size={13} /> {t("Delivery address required")}
+                        </span>
+                      </div>
+                      <p className="wise-hint">{t("Add the address we should deliver to before paying.")}</p>
+                      <button type="button" className="primary-button" onClick={() => setStage("address")}>
+                        <MapPin size={14} /> {t("Add delivery address")}
+                      </button>
+                    </div>
+                  )}
+
                   {user.country && !isChangingCountry && (
                     <p className="checkout-country-line">
                       {t("Paying from {country}", { country: countryNames(user.country).name })}

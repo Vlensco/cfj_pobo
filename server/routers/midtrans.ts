@@ -8,6 +8,7 @@ import { recordOnlinePaymentOrder } from "../modules/orders/orderRequests";
 import { createSnapTransaction, getTransactionStatus, isMidtransConfigured } from "../modules/payments/midtrans";
 import { applyMidtransStatus, MIDTRANS_REFERENCE_PREFIX } from "../modules/payments/midtransOrders";
 import { assertPaymentMethodAllowed } from "../modules/payments/paymentAccess";
+import { requireShippingAddress, shippingAddressIdSchema } from "./addresses";
 import { cartItemsSchema, priceCart } from "./cart";
 
 export const midtransRouter = router({
@@ -20,6 +21,7 @@ export const midtransRouter = router({
         items: cartItemsSchema,
         customerName: z.string().trim().max(120).optional(),
         customerEmail: z.string().email().optional(),
+        shippingAddressId: shippingAddressIdSchema,
       })
     )
     .mutation(async ({ ctx, input }) => {
@@ -27,6 +29,7 @@ export const midtransRouter = router({
         throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Midtrans payments are not available right now." });
       }
       assertPaymentMethodAllowed(ctx.user, "midtrans");
+      const shippingAddress = await requireShippingAddress(ctx.user.openId, input.shippingAddressId);
 
       const { lines, subtotal } = priceCart(input.items);
       const reference = `${MIDTRANS_REFERENCE_PREFIX}${nanoid(8).toUpperCase().replace(/[^A-Z0-9]/g, "X")}`;
@@ -38,7 +41,7 @@ export const midtransRouter = router({
         const { redirectUrl } = await createSnapTransaction({
           orderId: reference,
           grossAmount: subtotal,
-          customer: { name: customerName, email },
+          customer: { name: customerName, email, phone: shippingAddress.phone },
           finishUrl: `${origin}/order-success?provider=midtrans&ref=${reference}`,
         });
 
@@ -46,6 +49,8 @@ export const midtransRouter = router({
           reference,
           customerName,
           email,
+          phone: ctx.user.phone || shippingAddress.phone,
+          shippingAddress,
           notes: "Payment: Midtrans (QRIS / VA / e-wallet / card). Marked paid automatically once Midtrans settles.",
           lines,
           subtotal,

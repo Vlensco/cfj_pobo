@@ -6,6 +6,7 @@ import { getOrderRequestByReference } from "../db";
 import { createCryptoInvoice } from "../modules/payments/nowpayments";
 import { describeOrderLine, recordOnlinePaymentOrder } from "../modules/orders/orderRequests";
 import { assertPaymentMethodAllowed } from "../modules/payments/paymentAccess";
+import { requireShippingAddress, shippingAddressIdSchema } from "./addresses";
 import { cartItemsSchema, priceCart } from "./cart";
 
 /** NOWPayments caps `order_description`; keep the summary well inside it. */
@@ -17,10 +18,12 @@ export const nowpaymentsRouter = router({
       z.object({
         items: cartItemsSchema,
         customerEmail: z.string().email().optional(),
+        shippingAddressId: shippingAddressIdSchema,
       })
     )
     .mutation(async ({ ctx, input }) => {
       assertPaymentMethodAllowed(ctx.user, "crypto");
+      const shippingAddress = await requireShippingAddress(ctx.user.openId, input.shippingAddressId);
       const { lines, subtotal, idrPerUsd } = priceCart(input.items);
       const orderDescription = lines
         .map(line => `${line.quantity}x ${describeOrderLine(line)}`)
@@ -47,6 +50,8 @@ export const nowpaymentsRouter = router({
           reference: orderId,
           customerName: ctx.user?.name ?? undefined,
           email: customerEmail,
+          phone: ctx.user.phone || shippingAddress.phone,
+          shippingAddress,
           notes: `NOWPayments Invoice: ${invoice.id}`,
           lines,
           subtotal,

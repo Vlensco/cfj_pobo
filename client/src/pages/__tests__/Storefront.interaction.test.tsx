@@ -12,7 +12,25 @@ const mocks = vi.hoisted(() => ({
   setCountry: vi.fn(),
   cartErrors: [] as Array<{ error: string | null }>,
   midtransEnabled: false,
+  addresses: [] as Array<Record<string, unknown>>,
 }));
+const savedAddress = {
+  id: 5,
+  isDefault: true,
+  label: "Home",
+  recipientName: "Nadia Pratama",
+  phone: "081234567890",
+  country: "ID",
+  province: "Jawa Barat",
+  city: "Kota Bandung",
+  district: "Coblong",
+  subdistrict: "Dago",
+  postalCode: "40135",
+  street: "Jl. Ir. H. Juanda No. 10, RT 02/RW 05",
+  landmark: "Green gate",
+  latitude: null,
+  longitude: null,
+};
 vi.mock("@/contexts/CartContext", () => ({
   useCart: () => ({
     items: [cartItem],
@@ -44,6 +62,11 @@ vi.mock("@/lib/trpc", () => ({
     crypto: {
       createInvoice: { useMutation: () => ({ mutate: vi.fn(), isPending: false }) },
     },
+    addresses: {
+      list: { useQuery: () => ({ data: mocks.addresses, isLoading: false, isError: false }) },
+      save: { useMutation: () => ({ mutate: vi.fn(), isPending: false }) },
+      remove: { useMutation: () => ({ mutate: vi.fn(), isPending: false }) },
+    },
     catalog: { validateCart: { useQuery: () => ({ data: mocks.cartErrors, isFetching: false }) } },
     region: { current: { useQuery: () => ({ data: undefined, isFetched: false }) } },
     auth: {
@@ -52,7 +75,7 @@ vi.mock("@/lib/trpc", () => ({
       setCountry: { useMutation: () => ({ mutate: mocks.setCountry, isPending: false }) },
       logout: { useMutation: () => ({ mutate: vi.fn(), isPending: false }) },
     },
-    useUtils: () => ({ invalidate: vi.fn(), auth: { me: { invalidate: vi.fn() } }, orderRequests: { myOrders: { invalidate: vi.fn() } } }),
+    useUtils: () => ({ invalidate: vi.fn(), auth: { me: { invalidate: vi.fn() } }, orderRequests: { myOrders: { invalidate: vi.fn() } }, addresses: { list: { invalidate: vi.fn(), fetch: vi.fn(async () => mocks.addresses) } } }),
   },
 }));
 vi.mock("wouter", () => ({
@@ -75,6 +98,7 @@ describe("storefront interactions", () => {
     mocks.setCountry.mockReset();
     mocks.cartErrors = [{ error: null }];
     mocks.midtransEnabled = false;
+    mocks.addresses = [savedAddress];
     mocks.useMutation.mockImplementation(
       (handlers: { onSuccess: (data: { reference: string; subtotal: number }) => void }) => ({
         mutate: (input: unknown) => {
@@ -98,6 +122,9 @@ describe("storefront interactions", () => {
     );
     openRequestForm();
     const form = screen.getByRole("button", { name: /send order request/i }).closest("form") as HTMLFormElement;
+    // The phone comes from the delivery address; clearing it makes the form invalid.
+    expect((screen.getByLabelText("Phone") as HTMLInputElement).value).toBe("081234567890");
+    fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "" } });
     expect(form.checkValidity()).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: /back to bag/i }));
     expect(screen.getByRole("button", { name: /request these pieces/i })).toBeTruthy();
@@ -121,10 +148,36 @@ describe("storefront interactions", () => {
         phone: "+628123456789",
         notes: "Please contact after 5pm.",
         items: [expect.objectContaining({ productId: "junction-ls", quantity: 1 })],
+        shippingAddressId: 5,
       })
     );
     expect(screen.getByText("Thanks for your request.")).toBeTruthy();
     expect(screen.getByText(/reference tr-ready123/i)).toBeTruthy();
+  });
+  it("shows where the order ships and blocks payment until a delivery address is added", () => {
+    render(
+      <StoreShell>
+        <div>Content</div>
+      </StoreShell>
+    );
+    fireEvent.click(screen.getByRole("button", { name: /shopping bag with 1 items/i }));
+    expect(screen.getByText("Jl. Ir. H. Juanda No. 10, RT 02/RW 05")).toBeTruthy();
+    expect((screen.getByRole("button", { name: /request these pieces/i }) as HTMLButtonElement).disabled).toBe(false);
+    cleanup();
+
+    mocks.addresses = [];
+    render(
+      <StoreShell>
+        <div>Content</div>
+      </StoreShell>
+    );
+    fireEvent.click(screen.getByRole("button", { name: /shopping bag with 1 items/i }));
+    expect(screen.getByText("Delivery address required")).toBeTruthy();
+    expect((screen.getByRole("button", { name: /request these pieces/i }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: /pay with wise/i }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: /add delivery address/i }));
+    expect(screen.getByText("Where should we send it?")).toBeTruthy();
+    expect(screen.getByLabelText(/Full street address/i)).toBeTruthy();
   });
   it("updates catalog results across category, price, combined, and empty filters", () => {
     render(<Shop />);

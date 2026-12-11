@@ -1,4 +1,4 @@
-import { AdminOrder, FULFILLMENT_STAGES, OrderRequestStatus, resolveFulfillmentStage } from "@/lib/adminOrders";
+import { AdminOrder, FULFILLMENT_STAGES, OrderRequestStatus, realEmail, resolveFulfillmentStage } from "@/lib/adminOrders";
 import { Copy, ExternalLink, LoaderCircle, Mail, Save, Truck } from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -15,6 +15,8 @@ export type ShippingUpdate = {
 type Props = {
   order: AdminOrder;
   onSave: (update: ShippingUpdate) => void;
+  /** Emails the customer the saved resi again; shown once the order is shipped with a resi. */
+  onResendEmail?: () => void;
   isPending: boolean;
   disabled: boolean;
 };
@@ -39,7 +41,7 @@ const BEFORE_SHIPPING = new Set(["placed", "in_packaging"]);
  * (the customer tracks with it on our site); the resi is the courier's number, typed in here.
  * Shipping with a resi emails the customer both tracking links (see server orderShipping.ts).
  */
-export function OrderShippingForm({ order, onSave, isPending, disabled }: Props) {
+export function OrderShippingForm({ order, onSave, onResendEmail, isPending, disabled }: Props) {
   const [courier, setCourier] = useState(order.courierName || DEFAULT_COURIER.name);
   const [trackingNumber, setTrackingNumber] = useState(order.trackingNumber || "");
   const [trackingUrl, setTrackingUrl] = useState(order.trackingUrl || DEFAULT_COURIER.url);
@@ -68,6 +70,8 @@ export function OrderShippingForm({ order, onSave, isPending, disabled }: Props)
       resi !== (order.trackingNumber || "").trim() ||
       courier.trim() !== (order.courierName || "").trim() ||
       trackingUrl.trim() !== (order.trackingUrl || "").trim());
+  // Already shipped with this resi: saving again sends nothing, so offer to resend the email.
+  const canResend = Boolean(onResendEmail) && isShipped && Boolean((order.trackingNumber || "").trim()) && !willEmail;
 
   const save = (nextStage: string) => {
     if (nextStage === "dispatched" && !resi) {
@@ -227,13 +231,21 @@ export function OrderShippingForm({ order, onSave, isPending, disabled }: Props)
           ? isShipped
             ? "Saving emails the customer the corrected resi and tracking links."
             : "Saving marks the order as shipped and emails the customer the resi, the courier's tracking link and our tracking page."
-          : "Once the order is shipped with a resi, the customer is emailed the resi and both tracking links."}
+          : canResend
+            ? "This order is already shipped with this resi. Saving again does not email the customer; use \"Resend resi email\" below."
+            : "Once the order is shipped with a resi, the customer is emailed the resi and both tracking links."}
       </p>
 
       <button type="submit" className={`shipping-save ${isPending ? "is-saving" : ""}`} disabled={locked}>
         {isPending ? <LoaderCircle size={14} className="button-spinner" /> : <Save size={14} />}
         {isPending ? "Saving..." : willEmail ? "Save resi & email customer" : "Save Dispatch & Resi"}
       </button>
+
+      {canResend && (
+        <button type="button" className="shipping-resend" onClick={onResendEmail} disabled={locked}>
+          <Mail size={14} /> Resend resi email{realEmail(order.email) ? ` to ${order.email}` : ""}
+        </button>
+      )}
     </form>
   );
 }

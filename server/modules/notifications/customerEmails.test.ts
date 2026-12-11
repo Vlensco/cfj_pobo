@@ -44,7 +44,7 @@ describe("customer emails", () => {
       street: "Jl. Ir. H. Juanda No. 10",
       landmark: "",
     });
-    await notifyCustomerOrderShipped({
+    const result = await notifyCustomerOrderShipped({
       reference: "TR-MT-ABC",
       customerName: "Dimas",
       email: "dimas@gmail.com",
@@ -53,6 +53,7 @@ describe("customer emails", () => {
       trackingUrl: "https://www.jne.co.id/tracking",
       shippingAddress,
     });
+    expect(result).toBe("sent");
     const mail = lastMail() as Mail & { html: string };
     expect(mail.to).toBe("dimas@gmail.com");
     expect(mail.subject).toBe("Pesanan TR-MT-ABC sudah dikirim · Resi JP8912839210");
@@ -64,9 +65,14 @@ describe("customer emails", () => {
   });
   it("sends no shipping email without a resi or a real email address", async () => {
     const { notifyCustomerOrderShipped } = await load();
-    await notifyCustomerOrderShipped({ reference: "TR-WS-ABC", email: "dimas@gmail.com", trackingNumber: "" });
-    await notifyCustomerOrderShipped({ reference: "TR-WS-ABC", email: "customer@terrace.study", trackingNumber: "JP1" });
+    expect(await notifyCustomerOrderShipped({ reference: "TR-WS-ABC", email: "dimas@gmail.com", trackingNumber: "" })).toBe("no_email");
+    expect(await notifyCustomerOrderShipped({ reference: "TR-WS-ABC", email: "customer@terrace.study", trackingNumber: "JP1" })).toBe("no_email");
     expect(mocks.sendMail).not.toHaveBeenCalled();
+  });
+  it("reports a shipping email the mail server refused, so the admin can resend it", async () => {
+    const { notifyCustomerOrderShipped } = await load();
+    mocks.sendMail.mockResolvedValueOnce(false);
+    expect(await notifyCustomerOrderShipped({ reference: "TR-WS-ABC", email: "zara@outlook.com", trackingNumber: "LT150220727SG" })).toBe("failed");
   });
   it("writes to Indonesian (Midtrans) customers in Indonesian", async () => {
     const { notifyCustomerOrderReceived } = await load();

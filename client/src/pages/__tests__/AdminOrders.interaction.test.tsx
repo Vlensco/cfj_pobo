@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   mutate: vi.fn(),
   markPaid: vi.fn(),
   cancel: vi.fn(),
+  resend: vi.fn(),
   invalidate: vi.fn(),
   refetchExport: vi.fn(),
   approve: vi.fn(),
@@ -26,6 +27,7 @@ vi.mock("@/lib/trpc", () => ({
       updateStatus: { useMutation: mocks.useUpdate },
       markPaid: { useMutation: () => ({ mutate: mocks.markPaid, isPending: false }) },
       cancel: { useMutation: () => ({ mutate: mocks.cancel, isPending: false }) },
+      resendShippingEmail: { useMutation: () => ({ mutate: mocks.resend, isPending: false }) },
     },
     adminWise: {
       list: { useQuery: () => ({ data: { payments: mocks.wisePayments, openCount: mocks.wisePayments.length }, isLoading: false }) },
@@ -47,7 +49,7 @@ vi.mock("wouter", () => ({
   Link: ({ children, ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement>) => <a {...props}>{children}</a>,
   useLocation: () => ["/admin/orders", vi.fn()],
 }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 const exportMocks = vi.hoisted(() => ({ downloadOrderReport: vi.fn(), downloadOrderCsv: vi.fn() }));
 vi.mock("@/lib/adminExport", () => ({
   downloadOrderReport: exportMocks.downloadOrderReport,
@@ -84,6 +86,9 @@ const orders = [
     status: "closed",
     paymentStatus: "paid",
     fulfillmentStage: "dispatched",
+    courierName: "Singapore Post",
+    trackingNumber: "LT150220727SG",
+    trackingUrl: "https://www.17track.net/en",
     createdAt: new Date("2026-08-25"),
   },
 ];
@@ -95,6 +100,7 @@ describe("admin order dashboard", () => {
     mocks.mutate.mockReset();
     mocks.markPaid.mockReset();
     mocks.cancel.mockReset();
+    mocks.resend.mockReset();
     mocks.refetchExport.mockResolvedValue({ data: orders });
     mocks.useList.mockReturnValue({
       data: {
@@ -183,6 +189,14 @@ describe("admin order dashboard", () => {
     fireEvent.click(screen.getByRole("button", { name: "This month" }));
     await waitFor(() => expect(lastInput()?.startDate).toMatch(/^\d{4}-\d{2}-01$/));
     expect(JSON.parse(window.localStorage.getItem("cfj-admin-orders-range") ?? "{}")).toEqual({ preset: "month" });
+  });
+  it("resends the resi email of an order already shipped with that resi", () => {
+    render(<AdminOrders />);
+    fireEvent.click(screen.getByRole("button", { name: "View TR-CLOSED456" }));
+    expect(screen.getByText(/Saving again does not email the customer/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Resend resi email/ }));
+    expect(mocks.resend).toHaveBeenCalledWith({ id: 2 });
+    expect(mocks.mutate).not.toHaveBeenCalled();
   });
   it("marks an unpaid order paid and cancels one from the detail panel", async () => {
     render(<AdminOrders />);

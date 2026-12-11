@@ -27,6 +27,7 @@ type Props = {
   onSave: (update: ShippingUpdate) => void;
   onMarkPaid: (order: AdminOrder) => void;
   onCancel: (order: AdminOrder) => void;
+  onResendShippingEmail?: (order: AdminOrder) => void;
 };
 
 const formatDateTime = (date: Date | string) =>
@@ -114,7 +115,7 @@ function PiecePhotos({ piece, images }: { piece: RequestedPiece; images?: PieceI
 }
 
 /** Side panel with the selected order's payment, customer, pieces, note, and shipping editor. */
-export function OrderDetailPanel({ order, isSaving, readOnly, onClose, onSave, onMarkPaid, onCancel }: Props) {
+export function OrderDetailPanel({ order, isSaving, readOnly, onClose, onSave, onMarkPaid, onCancel, onResendShippingEmail }: Props) {
   if (!order) {
     return (
       <aside className="order-detail" aria-live="polite">
@@ -252,7 +253,13 @@ export function OrderDetailPanel({ order, isSaving, readOnly, onClose, onSave, o
         </div>
       )}
 
-      <OrderShippingForm order={order} isPending={isSaving} disabled={readOnly} onSave={onSave} />
+      <OrderShippingForm
+        order={order}
+        isPending={isSaving}
+        disabled={readOnly}
+        onSave={onSave}
+        onResendEmail={onResendShippingEmail ? () => onResendShippingEmail(order) : undefined}
+      />
     </aside>
   );
 }

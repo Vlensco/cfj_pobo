@@ -1,5 +1,5 @@
 import { getOrderRequestById, updateOrderRequestStatus, type UpdateOrderRequestInput } from "../../db";
-import { notifyCustomerOrderShipped } from "../notifications/customerEmails";
+import { notifyCustomerOrderShipped, type ShippingEmailResult } from "../notifications/customerEmails";
 
 /** Raised when a shipping update would leave an order shipped without a resi. */
 export class OrderShippingError extends Error {}
@@ -30,6 +30,7 @@ export function shouldNotifyShipped(before: ShippingState, after: ShippingState)
 /**
  * Saves the fulfilment stage, courier and resi of an order, and emails the customer their resi
  * plus both tracking links once it ships. Used by the admin and the owner email's "ship" action.
+ * `shippingEmail` says whether that email went out (null when this save did not send one).
  */
 export async function updateOrderShipping(id: number, input: UpdateOrderRequestInput) {
   const before = await getOrderRequestById(id);
@@ -41,8 +42,20 @@ export async function updateOrderShipping(id: number, input: UpdateOrderRequestI
   }
 
   const updated = await updateOrderRequestStatus(id, input);
-  if (updated && shouldNotifyShipped(before, updated)) {
-    void notifyCustomerOrderShipped(updated);
+  if (!updated) return null;
+  const shippingEmail: ShippingEmailResult | null = shouldNotifyShipped(before, updated)
+    ? await notifyCustomerOrderShipped(updated)
+    : null;
+  return { ...updated, shippingEmail };
+}
+
+/** Sends the "order shipped" email again for an order that is already shipped with a resi. */
+export async function resendShippingEmail(id: number): Promise<ShippingEmailResult | null> {
+  const order = await getOrderRequestById(id);
+  if (!order) return null;
+  const shipped = ["dispatched", "delivered"].includes(order.fulfillmentStage ?? "") || order.status === "closed";
+  if (!shipped || !clean(order.trackingNumber)) {
+    throw new OrderShippingError("Only an order that is shipped with a resi can have its shipping email resent.");
   }
-  return updated;
+  return notifyCustomerOrderShipped(order);
 }

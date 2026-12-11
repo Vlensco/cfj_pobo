@@ -333,14 +333,18 @@ const resiBlock = (label: string, resi: string) =>
   `<div style="margin-top:6px;font-family:Menlo,Consolas,monospace;font-size:22px;font-weight:700;letter-spacing:.04em;color:#15171a;">${escapeHtml(resi)}</div>` +
   `</div>`;
 
+/** What happened to the "order shipped" email, so the admin can see it and resend it. */
+export type ShippingEmailResult = "sent" | "failed" | "no_email";
+
 /**
  * "Your order is on its way" email, sent once the order is marked shipped with a resi (and again
- * when the resi or courier is corrected). It links to our own tracking page (by our order
- * reference) and to the courier's tracking page for the resi.
+ * when the resi or courier is corrected, or the admin resends it). It links to our own tracking
+ * page (by our order reference) and to the courier's tracking page for the resi. Unlike the other
+ * customer emails it waits for the mail server, so the admin learns whether it went out.
  */
-export async function notifyCustomerOrderShipped(order: ShippedOrder) {
+export async function notifyCustomerOrderShipped(order: ShippedOrder): Promise<ShippingEmailResult> {
   try {
-    if (!deliverable(order.email) || !order.trackingNumber) return;
+    if (!deliverable(order.email) || !order.trackingNumber?.trim()) return "no_email";
     const language = languageFor(order.reference);
     const id = language === "id";
     const name = order.customerName?.trim() || (id ? "Kak" : "there");
@@ -410,10 +414,11 @@ export async function notifyCustomerOrderShipped(order: ShippedOrder) {
       footer: escapeHtml(copy.footer),
     });
 
-    send(
-      order.email,
-      copy.subject,
-      [
+    const sent = await sendMail({
+      to: order.email,
+      subject: copy.subject,
+      html,
+      text: [
         copy.hello,
         "",
         copy.intro,
@@ -427,10 +432,13 @@ export async function notifyCustomerOrderShipped(order: ShippedOrder) {
         "",
         copy.bye,
         BRAND,
-      ],
-      html
-    );
+      ]
+        .filter(line => line !== null)
+        .join("\n"),
+    });
+    return sent ? "sent" : "failed";
   } catch (error) {
     console.warn("[Mail] Shipping email for", order.reference, "failed:", error instanceof Error ? error.message : error);
+    return "failed";
   }
 }

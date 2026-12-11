@@ -106,6 +106,15 @@ const formatOrderDate = (date: Date | string) =>
 const formatOrderTime = (date: Date | string) =>
   new Date(date).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 
+/** Tells the admin when the customer's resi email could not go out, so it is not missed silently. */
+function reportShippingEmailProblem(result: "sent" | "failed" | "no_email" | null | undefined) {
+  if (result === "failed") {
+    toast.error("The resi email to the customer could not be sent. Try \"Resend resi email\" or contact them on WhatsApp.", { duration: 10_000 });
+  } else if (result === "no_email") {
+    toast.warning("This order has no customer email, so the resi was not emailed. Send it on WhatsApp.", { duration: 10_000 });
+  }
+}
+
 export default function AdminOrders() {
   const { user, loading, isAuthenticated } = useAuth();
   const [initialRef] = useState(linkedReference);
@@ -150,7 +159,17 @@ export default function AdminOrders() {
     toast.success(message);
   };
   const update = trpc.adminOrders.updateStatus.useMutation({
-    onSuccess: order => afterChange(order as AdminOrder, "Order updated."),
+    onSuccess: ({ shippingEmail, ...order }) => {
+      afterChange(order as AdminOrder, shippingEmail === "sent" ? `Order updated. Resi emailed to ${order.email}.` : "Order updated.");
+      reportShippingEmailProblem(shippingEmail);
+    },
+    onError: error => toast.error(error.message),
+  });
+  const resendShipping = trpc.adminOrders.resendShippingEmail.useMutation({
+    onSuccess: ({ shippingEmail }) => {
+      if (shippingEmail === "sent") toast.success("Shipping email sent to the customer again.");
+      reportShippingEmailProblem(shippingEmail);
+    },
     onError: error => toast.error(error.message),
   });
   const markPaid = trpc.adminOrders.markPaid.useMutation({
@@ -161,7 +180,7 @@ export default function AdminOrders() {
     onSuccess: order => afterChange(order as AdminOrder, "Order cancelled."),
     onError: error => toast.error(error.message),
   });
-  const isSaving = update.isPending || markPaid.isPending || cancel.isPending;
+  const isSaving = update.isPending || markPaid.isPending || cancel.isPending || resendShipping.isPending;
 
   const confirmMarkPaid = (order: AdminOrder) => {
     if (window.confirm(`Mark ${order.reference} (${formatPrice(order.subtotal)}) as paid? The customer gets a payment confirmation email.`)) {
@@ -408,6 +427,7 @@ export default function AdminOrders() {
             readOnly={isPreview}
             onClose={() => setSelected(null)}
             onSave={shipping => update.mutate(shipping)}
+            onResendShippingEmail={order => resendShipping.mutate({ id: order.id })}
             onMarkPaid={confirmMarkPaid}
             onCancel={confirmCancel}
           />

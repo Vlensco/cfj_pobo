@@ -11,7 +11,7 @@ vi.mock("../../db", () => ({
 }));
 vi.mock("../notifications/customerEmails", () => ({ notifyCustomerOrderShipped: mocks.notifyCustomerOrderShipped }));
 
-import { OrderShippingError, shouldNotifyShipped, updateOrderShipping } from "./orderShipping";
+import { OrderShippingError, resendShippingEmail, shouldNotifyShipped, updateOrderShipping } from "./orderShipping";
 
 const packing = { id: 7, reference: "TR-MT-ABC", fulfillmentStage: "in_packaging", courierName: null, trackingNumber: null, trackingUrl: null };
 const shipped = { ...packing, fulfillmentStage: "dispatched", courierName: "JNE Express", trackingNumber: "JP123", trackingUrl: "https://www.jne.co.id/tracking" };
@@ -30,8 +30,28 @@ describe("order shipping", () => {
   it("saves the resi and emails the customer once shipped", async () => {
     mocks.getOrderRequestById.mockResolvedValueOnce(packing);
     mocks.updateOrderRequestStatus.mockResolvedValueOnce(shipped);
-    await updateOrderShipping(7, { fulfillmentStage: "dispatched", courierName: "JNE Express", trackingNumber: "JP123" });
+    mocks.notifyCustomerOrderShipped.mockResolvedValueOnce("sent");
+    const result = await updateOrderShipping(7, { fulfillmentStage: "dispatched", courierName: "JNE Express", trackingNumber: "JP123" });
     expect(mocks.notifyCustomerOrderShipped).toHaveBeenCalledWith(shipped);
+    expect(result?.shippingEmail).toBe("sent");
+  });
+
+  it("reports no email when saving an already shipped order unchanged", async () => {
+    mocks.getOrderRequestById.mockResolvedValueOnce(shipped);
+    mocks.updateOrderRequestStatus.mockResolvedValueOnce(shipped);
+    const result = await updateOrderShipping(7, { fulfillmentStage: "dispatched", courierName: "JNE Express", trackingNumber: "JP123" });
+    expect(mocks.notifyCustomerOrderShipped).not.toHaveBeenCalled();
+    expect(result?.shippingEmail).toBeNull();
+  });
+
+  it("resends the shipping email only for an order shipped with a resi", async () => {
+    mocks.getOrderRequestById.mockResolvedValueOnce(shipped);
+    mocks.notifyCustomerOrderShipped.mockResolvedValueOnce("sent");
+    await expect(resendShippingEmail(7)).resolves.toBe("sent");
+    expect(mocks.notifyCustomerOrderShipped).toHaveBeenCalledWith(shipped);
+
+    mocks.getOrderRequestById.mockResolvedValueOnce(packing);
+    await expect(resendShippingEmail(7)).rejects.toBeInstanceOf(OrderShippingError);
   });
 
   it("refuses to mark an order shipped without a resi", async () => {

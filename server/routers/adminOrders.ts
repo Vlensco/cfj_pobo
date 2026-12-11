@@ -1,7 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { exportOrderRequests, listOrderRequests, type UpdateOrderRequestInput } from "../db";
-import { OrderShippingError, updateOrderShipping } from "../modules/orders/orderShipping";
+import { OrderShippingError, resendShippingEmail, updateOrderShipping } from "../modules/orders/orderShipping";
 import { orderRequestStatuses } from "../modules/orders/adminOrders";
 import { cancelOrder, markOrderPaidByAdmin, OrderPaymentError } from "../modules/orders/orderPayments";
 import { orderViews } from "../../shared/orderPayments";
@@ -128,4 +128,13 @@ export const adminOrderRouter = router({
   updateShipping: adminProcedure
     .input(z.object({ id: z.number().int().positive(), status: statusSchema.optional(), ...shippingFields }))
     .mutation(({ input }) => applyOrderUpdate(input)),
+
+  /** Emails the customer their resi and tracking links again (e.g. it was missed or went to spam). */
+  resendShippingEmail: adminProcedure
+    .input(z.object({ id: z.number().int().positive() }))
+    .mutation(async ({ input }) => {
+      const result = await resendShippingEmail(input.id).catch(asBadRequest);
+      if (!result) throw new TRPCError({ code: "NOT_FOUND", message: "Order request not found." });
+      return { shippingEmail: result };
+    }),
 });
